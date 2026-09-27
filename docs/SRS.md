@@ -62,6 +62,7 @@ PES University — Software Engineering Mini Project
 |---|---|---|---|
 | Akshat Sharma | 26-Sep-2026 | Initial draft | 0.1 |
 | Akshat Sharma | 27-Sep-2026 | Dropped the hardware angle, moved to a pure-software multi-agent design | 1.0 |
+| Samhitha | 27-Sep-2026 | Reviewed non-functional requirements to improve measurability and testability| 1.1 |
 
 ---
 
@@ -376,12 +377,17 @@ No physical safety hazards, but treating **data safety** as the equivalent: a se
 
 ### 5.4 Software Quality Attributes
 
-- **NFR-03 (Usability):** A first-time Operator shall get a session running (or import a sample PCAP) and see live stats within 5 minutes, no documentation required — checked with a small usability test.
-- **NFR-04 (Maintainability):** Each major component shall be an independently deployable package with unit tests covering ≥70% of its statements.
+ - **NFR-03 (Usability):** A first-time Operator shall get a session running (or import a sample PCAP) and see live stats within 5 minutes, without consulting documentation. The requirement shall be evaluated with at least three first-time users, and at least two of the three users shall complete the task within 5 minutes.
+
+- **NFR-04 (Maintainability):** Each major component of the PPS system shall be organized as an independently testable software package with unit tests covering at least 70% of its statements. Statement coverage shall be measured using the project's automated test-coverage report, and each major component shall individually meet the 70% threshold.
+
 - **NFR-05 (Reliability):** A single agent shall run unattended for at least 4 continuous hours without a manual restart.
-- **NFR-06 (Resource footprint):** A single agent shall use ≤500 MB RAM at idle and ≤1 CPU core sustained at typical load.
-- **NFR-07 (Scalability):** The dashboard shall support at least 10 simultaneously registered agents without the live-refresh interval degrading past 10 seconds.
-- **NFR-08 (Compatibility):** The dashboard shall render correctly on current Chrome, Firefox, and Edge down to a 360px viewport.
+
+- **NFR-06 (Resource footprint):** A single agent shall use no more than 500 MB RAM at idle and no more than one CPU core sustained during typical office network load. RAM and CPU usage shall be measured using the host operating system's resource-monitoring tools during a defined test interval.
+
+- **NFR-07 (Scalability):** The central dashboard shall support at least 10 simultaneously registered and authenticated agents while maintaining a live-view refresh interval of no more than 10 seconds. The requirement shall be validated by running 10 test agents concurrently and measuring the dashboard refresh interval.
+
+- **NFR-08 (Compatibility):** The dashboard shall render all core dashboard functions correctly on the current supported versions of Chrome, Firefox, and Edge at a viewport width of 360 pixels or greater. Compatibility shall be verified by executing the core dashboard test cases on each browser.
 
 ### 5.5 Business Rules
 
