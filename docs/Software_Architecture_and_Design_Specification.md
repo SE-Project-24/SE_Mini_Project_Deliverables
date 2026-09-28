@@ -5,8 +5,15 @@
 **Project:** PES University — Software Engineering Mini Project  
 **Document version:** 1.0  
 **Date:** 27 September 2026  
-**Requirements baseline:** [SRS.md](SRS.md), version 1.0, repository commit `e9d0f10`  
+**Requirements baseline:** [SRS.md](SRS.md), latest version per its own revision history  
 **Document ownership:** PPS project team; reviewer and approval details to be assigned by the team
+
+## Revision History
+
+| Name | Date | Reason For Changes | Version |
+|---|---|---|---|
+| PPS project team | 27-Sep-2026 | Initial architecture and design specification | 1.0 |
+| Akshat Sharma | 28-Sep-2026 | Corrected baseline reference (Test Plan is present in the repo) and removed the pinned commit hash so this stops going stale on every SRS update | 1.1 |
 
 ## Contents
 
@@ -29,7 +36,7 @@
 
 This document describes the proposed architecture and detailed software design of Pocket Packet Sniffer. It translates the SRS into component responsibilities, deployment boundaries, interfaces, security controls, and runtime behavior that developers can implement and the companion Test Plan can verify.
 
-The repository currently contains requirements only. Statements in this document describe intended behavior, not implemented or tested functionality. Design proposals remain subject to team review.
+The repository contains no PPS implementation yet — only requirements, this design, and the companion Test Plan. Statements in this document describe intended behavior, not implemented or tested functionality. Design proposals remain subject to team review.
 
 ### 1.2 Standards Basis and Organization
 
@@ -60,9 +67,9 @@ The design covers the browser application, central services, agent services, cap
 
 ### 1.5 Baseline and Dependencies
 
-The baseline is SRS version 1.0. Its title date is 26 September 2026, while its revision history records version 1.0 on 27 September 2026; the version and commit identify the baseline unambiguously.
+The baseline is the SRS as tracked in its own revision history table (`docs/SRS.md`) — refer there for the current version rather than a version number pinned in this document, since the SRS has already been revised more than once since this design was drafted.
 
-The course deliverables brief and companion Test Plan are not present in this checkout. Their contents have not been assumed. The Test Plan will be prepared separately by a teammate and should reference the requirement and design identifiers in this document.
+The companion Test Plan (`docs/Test_Plan.md`) is present in this repository and was prepared by Samhitha. This document's traceability tables (Section 5) use the same requirement IDs so both documents stay aligned without duplicating each other's content.
 
 ## 2. Design Stakeholders, Concerns, and Viewpoints
 
@@ -1124,7 +1131,7 @@ Implementation packaging also produces: (a) an operator quick-start including lo
 
 ## 12. References
 
-1. PPS project team, [Software Requirements Specification, version 1.0](SRS.md), baseline commit `e9d0f10`.
+1. PPS project team, [Software Requirements Specification](SRS.md) — see that document's own revision history for the version this design was baselined against.
 2. IEEE, [IEEE 1016-2009 — Standard for Information Technology—Systems Design—Software Design Descriptions](https://standards.ieee.org/ieee/1016/4502/). Used for the design-description framework; accessed 27 September 2026.
 3. OWASP, [Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Source of the Argon2id password-hashing baseline in Section 4.3; accessed 27 September 2026.
 4. OWASP, [Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html). Authenticated encryption and envelope-key principles underlying Section 4.6; accessed 27 September 2026. The proposed chunk format and workflow are PPS design choices, not formats prescribed by OWASP.

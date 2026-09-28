@@ -2,7 +2,7 @@
 
 ## for Pocket Packet Sniffer
 
-Version 1.0 approved
+Version 1.2 approved
 
 Prepared by Akshat Sharma, Aiman Nawab, Akshay V, Samhitha
 
@@ -63,6 +63,7 @@ PES University — Software Engineering Mini Project
 | Akshat Sharma | 26-Sep-2026 | Initial draft | 0.1 |
 | Akshat Sharma | 27-Sep-2026 | Dropped the hardware angle, moved to a pure-software multi-agent design | 1.0 |
 | Samhitha | 27-Sep-2026 | Reviewed non-functional requirements to improve measurability and testability| 1.1 |
+| Akshat Sharma | 28-Sep-2026 | Synced title version with this table; checked cross-document consistency against Test Plan and Architecture spec | 1.2 |
 
 ---
 
