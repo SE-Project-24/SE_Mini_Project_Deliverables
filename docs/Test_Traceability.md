@@ -18,11 +18,16 @@ This document maps software requirements to test cases and related GitHub issues
 
 ## 3. Traceability Table
 
+
+## 3. Traceability Table
+
 | Requirement ID | Test Case ID | Test Level | GitHub Issue | Status |
 |---|---|---|---|---|
-| FR-01 / FR-03 (as recorded in the Test Plan) | TC-01 — Start Packet Capture | System | #7 (template/traceability task) | Not Run — functional test not executed |
-| To be verified against SRS | TC-06 — verify exact test case title in Test Plan | Unit/Integration — verify | #7 | Starter test passed; functional coverage unverified |
-| To be verified against SRS | TC-10 — verify exact test case title in Test Plan | Unit/Integration — verify | #7 | Starter test passed; functional coverage unverified |
+| FR-01 / FR-03 | TC-01 — Start Packet Capture | System | #7 | Not Run |
+| FR-11 | TC-06 — Dashboard Refresh | System | #7 | Not Run |
+| FR-20 / SEC-REQ-03 | TC-10 — Authentication Before Protected Operation | System / Security | #7 | Not Run |
+| SEC-REQ-04 | STC-06 — Management API Binding | Security | #7 | Not Run |
+
 
 ## 4. Test File Naming Convention
 
