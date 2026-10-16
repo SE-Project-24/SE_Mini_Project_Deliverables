@@ -20,7 +20,7 @@ This document maps software requirements to test cases and related GitHub issues
 
 | Requirement ID | Test Case ID | Test Level | GitHub Issue | Status |
 |---|---|---|---|---|
-| FR-01 / FR-02 / FR-03 | TC-01 — Start Packet Capture | System | #7 | Not Run |
+| FR-01 / FR-02 / FR-03 / FR-12 | TC-01 — Start Packet Capture | System | #7 | Not Run |
 | FR-04 / FR-05 / FR-12 | TC-02 — Stop Capture and Create PCAPNG | System | #7 | Not Run |
 | FR-06 / FR-13 | TC-03 — Import PCAP File | Integration | #7 | Not Run |
 | FR-07 / FR-08 | TC-04 — Generate Zeek Logs | Integration | #7 | Not Run |
