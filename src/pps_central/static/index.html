@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pocket Packet Sniffer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    .ok { color: #1a7f37; } .err { color: #cf222e; }
+  </style>
+</head>
+<body>
+  <h1>Pocket Packet Sniffer</h1>
+  <p>Central service status: <span id="status">checking…</span></p>
+  <script>
+    fetch("/api/v1/health")
+      .then(r => r.json())
+      .then(d => {
+        const s = document.getElementById("status");
+        s.textContent = `${d.status} (v${d.version}, schema ${d.schema_version})`;
+        s.className = "ok";
+      })
+      .catch(() => {
+        const s = document.getElementById("status");
+        s.textContent = "unreachable";
+        s.className = "err";
+      });
+  </script>
+</body>
+</html>
