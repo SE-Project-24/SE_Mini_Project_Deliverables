@@ -1,0 +1,54 @@
+# Pocket Packet Sniffer (PPS)
+
+A network capture and analysis tool. Lightweight agents capture Wi-Fi, BLE and Ethernet traffic (or import PCAP files), analyse it with Zeek and a statistical anomaly detector, and report to one central web dashboard.
+
+Requirements and design: [SRS](docs/SRS.md) · [Architecture & Design](docs/Software_Architecture_and_Design_Specification.md) · [Test Plan](docs/Test_Plan.md) · [Traceability](docs/Test_Traceability.md)
+
+## Repository layout
+
+Packages follow SAD section 6.1:
+
+| Folder | Package | Components |
+|---|---|---|
+| `src/pps_contracts/` | `pps-contracts` | Shared versioned schemas |
+| `src/pps_central/` | `pps-central` | Central API, auth, agent registry, ingestion, audit (C-02 to C-06) and the dashboard page (C-01) |
+| `src/pps_agent/` | `pps-agent` | Agent coordinator, sessions, reporting (A-01, A-02, A-04, A-08 to A-10) |
+| `src/pps_capture/` | `pps-capture` | Capture adapters (A-03) |
+| `src/pps_analysis/` | `pps-analysis` | Zeek runner, custom scripts, anomaly engine (A-05 to A-07) |
+| `tests/` | | `unit/`, `integration/`, `system/`, named by Test Plan ID |
+
+## Setup
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+# Windows:   .venv\Scripts\activate
+# Linux/Mac: source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+## Run
+
+```bash
+pps-central            # dashboard at http://127.0.0.1:8000, health at /api/v1/health
+pps-agent status       # agent information
+```
+
+The central service binds to `127.0.0.1` by default. Set `PPS_MGMT_HOST` / `PPS_MGMT_PORT` to change the management address.
+
+## Test and lint
+
+```bash
+pytest --cov
+ruff check .
+```
+
+## How we work
+
+1. Pick an issue in **Ready** on the [project board](https://github.com/orgs/SE-Project-24/projects/1) and move it to **In progress**.
+2. Create a branch from an up-to-date `main`: `git switch -c feat/<issue#>-short-name`.
+3. Commit, push, and open a pull request with `Closes #<issue#>` in the description.
+4. A repo owner reviews and merges. Merging closes the issue and moves the card to **Done**.
+
+Never push directly to `main`.
