@@ -1,4 +1,8 @@
 """Capture adapters (SAD 6.1, `pps-capture`): component A-03.
 
-The common adapter interface is added in issue #5.
+Adapters implement the common CaptureAdapter interface.
 """
+
+from pps_capture.base import CaptureAdapter
+
+__all__ = ["CaptureAdapter"]
