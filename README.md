@@ -28,6 +28,14 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
+## Zeek
+
+Analysis needs Zeek, either via Docker or a native install. See [docs/Zeek_Setup.md](docs/Zeek_Setup.md).
+
+```bash
+python -m pps_analysis.zeek_runner tests/fixtures/http_dns.pcap
+```
+
 ## Run
 
 ```bash
