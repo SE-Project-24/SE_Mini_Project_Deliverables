@@ -18,6 +18,12 @@ from pathlib import Path
 
 DOCKER_IMAGE = os.environ.get("PPS_ZEEK_IMAGE", "zeek/zeek:9.0.0")
 MODES = ("native", "docker")
+# Stock Zeek detection scripts loaded on every run. Custom PPS scripts (#21) join this list.
+DEFAULT_SCRIPTS = (
+    "protocols/http/detect-sql-injection",
+    "protocols/ftp/detect-bruteforcing",
+    "protocols/ssh/detect-bruteforcing",
+)
 
 
 class ZeekUnavailableError(RuntimeError):
@@ -50,9 +56,11 @@ def detect_mode() -> str:
     raise ZeekUnavailableError("Zeek not found: install Zeek or Docker (see docs/Zeek_Setup.md)")
 
 
-def build_command(pcap: Path, out_dir: Path, mode: str) -> list[str]:
+def build_command(
+    pcap: Path, out_dir: Path, mode: str, scripts: tuple[str, ...] = DEFAULT_SCRIPTS
+) -> list[str]:
     # -C: ignore checksums (offloaded/synthetic captures); JSON logs for easy parsing
-    zeek_args = ["-C", "LogAscii::use_json=T"]
+    zeek_args = ["-C", "LogAscii::use_json=T", *scripts]
     if mode == "native":
         return ["zeek", "-r", str(pcap.resolve()), *zeek_args]
     if mode == "docker":
@@ -71,7 +79,13 @@ def collect_logs(out_dir: Path) -> dict[str, Path]:
     return {p.stem: p for p in sorted(out_dir.glob("*.log"))}
 
 
-def run_zeek(pcap: Path, out_dir: Path, mode: str | None = None, timeout: int = 300) -> ZeekResult:
+def run_zeek(
+    pcap: Path,
+    out_dir: Path,
+    mode: str | None = None,
+    timeout: int = 300,
+    scripts: tuple[str, ...] = DEFAULT_SCRIPTS,
+) -> ZeekResult:
     pcap = Path(pcap)
     if not pcap.is_file():
         raise FileNotFoundError(pcap)
@@ -79,7 +93,7 @@ def run_zeek(pcap: Path, out_dir: Path, mode: str | None = None, timeout: int = 
     out_dir.mkdir(parents=True, exist_ok=True)
     mode = mode or detect_mode()
     proc = subprocess.run(
-        build_command(pcap, out_dir, mode),
+        build_command(pcap, out_dir, mode, scripts),
         cwd=out_dir, capture_output=True, text=True, timeout=timeout, check=False,
     )
     return ZeekResult(proc.returncode, out_dir, collect_logs(out_dir), proc.stderr)

@@ -19,7 +19,13 @@ FIXTURE = Path(__file__).parent.parent / "fixtures" / "http_dns.pcap"
 
 def test_native_command_reads_pcap_with_json_logs(tmp_path):
     cmd = build_command(FIXTURE, tmp_path, "native")
-    assert cmd == ["zeek", "-r", str(FIXTURE.resolve()), "-C", "LogAscii::use_json=T"]
+    assert cmd == ["zeek", "-r", str(FIXTURE.resolve()), "-C", "LogAscii::use_json=T",
+                   *zeek_runner.DEFAULT_SCRIPTS]
+
+
+def test_extra_scripts_are_loaded_after_options(tmp_path):
+    cmd = build_command(FIXTURE, tmp_path, "native", scripts=("base/x", "pps/arp"))
+    assert cmd[-2:] == ["base/x", "pps/arp"]
 
 
 def test_docker_command_mounts_pcap_read_only_without_network(tmp_path):
@@ -28,7 +34,7 @@ def test_docker_command_mounts_pcap_read_only_without_network(tmp_path):
     assert f"{FIXTURE.resolve().parent}:/pcap:ro" in cmd
     assert f"{tmp_path.resolve()}:/out" in cmd
     assert cmd[cmd.index(zeek_runner.DOCKER_IMAGE) + 1 :] == [
-        "zeek", "-r", "/pcap/http_dns.pcap", "-C", "LogAscii::use_json=T",
+        "zeek", "-r", "/pcap/http_dns.pcap", "-C", "LogAscii::use_json=T", *zeek_runner.DEFAULT_SCRIPTS,
     ]
 
 
