@@ -45,6 +45,8 @@ This prints each generated log with its first few entries. Useful options:
 | `PPS_ZEEK_MODE` | Same as `--mode`, as an environment variable |
 | `PPS_ZEEK_IMAGE` | Use a different Docker image tag |
 
+Every run also loads Zeek's stock detection scripts for SQL injection and FTP/SSH brute forcing (`DEFAULT_SCRIPTS` in the runner); their findings appear in `notice.log` and become dashboard alerts.
+
 Logs are written as JSON lines (`LogAscii::use_json=T`) so PPS can parse them directly. Checksum validation is disabled (`-C`) because captures from hosts with checksum offloading, and the synthetic fixtures, would otherwise be dropped.
 
 ## Sample captures
