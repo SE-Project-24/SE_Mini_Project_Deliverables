@@ -94,12 +94,38 @@ def evil_twin_beacons() -> list:
                   for i in range(10)], step=0.1)
 
 
+def sql_injection() -> list:
+    """One keep-alive HTTP connection carrying 60 SQL-injection probes (Zeek's threshold is 50)."""
+    attacker_ip, web_ip, web_mac = "192.168.1.66", "192.168.1.20", "02:00:00:00:00:20"
+    c_seq, s_seq, sport = 1000, 9000, 41000
+    out = lambda **kw: (Ether(src=ATTACKER_MAC, dst=web_mac) / IP(src=attacker_ip, dst=web_ip)
+                        / TCP(sport=sport, dport=80, **kw))
+    back = lambda **kw: (Ether(src=web_mac, dst=ATTACKER_MAC) / IP(src=web_ip, dst=attacker_ip)
+                         / TCP(sport=80, dport=sport, **kw))
+    body = b"<html>Not found</html>"
+    response = b"HTTP/1.1 404 Not Found\r\nContent-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body
+    packets = [out(flags="S", seq=c_seq), back(flags="SA", seq=s_seq, ack=c_seq + 1),
+               out(flags="A", seq=c_seq + 1, ack=s_seq + 1)]
+    c_seq, s_seq = c_seq + 1, s_seq + 1
+    for i in range(60):
+        request = (f"GET /products.php?id={i}'%20OR%20'1'='1'%20--%20 HTTP/1.1\r\n"
+                   "Host: shop.local\r\nUser-Agent: pps-fixture\r\n\r\n").encode()
+        packets.append(out(flags="PA", seq=c_seq, ack=s_seq) / request)
+        c_seq += len(request)
+        packets.append(back(flags="PA", seq=s_seq, ack=c_seq) / response)
+        s_seq += len(response)
+    packets += [out(flags="FA", seq=c_seq, ack=s_seq), back(flags="FA", seq=s_seq, ack=c_seq + 1),
+                out(flags="A", seq=c_seq + 1, ack=s_seq + 1)]
+    return stamp(packets, step=0.02)
+
+
 def main() -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
     for name, packets in {
         "http_dns.pcap": http_dns(),
         "arp_spoof.pcap": arp_spoof(),
         "evil_twin_beacons.pcap": evil_twin_beacons(),
+        "sql_injection.pcap": sql_injection(),
     }.items():
         wrpcap(str(FIXTURES / name), packets)
         print(f"wrote {name} ({len(packets)} packets)")

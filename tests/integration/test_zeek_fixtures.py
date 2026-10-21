@@ -39,3 +39,13 @@ def test_layer2_fixtures_are_readable_by_zeek(tmp_path, fixture):
     # Stock Zeek has no ARP or 802.11 beacon log; detections come with the custom scripts (#21).
     result = run_zeek(FIXTURES / fixture, tmp_path)
     assert result.ok, result.stderr
+
+
+def test_sql_injection_fixture_raises_zeek_alerts(tmp_path):
+    from pps_analysis.session_analysis import AnalysisStatus, analyze_capture
+
+    result = analyze_capture(FIXTURES / "sql_injection.pcap", "sess-sqli", "agent-1", tmp_path)
+    assert result.status is AnalysisStatus.SUCCEEDED, result.detail
+    assert "notice" in result.logs
+    assert "HTTP::SQL_Injection_Attacker" in {a.kind for a in result.alerts}
+    assert all(a.agent_id == "agent-1" and a.source == "zeek" for a in result.alerts)
