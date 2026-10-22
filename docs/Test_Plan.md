@@ -534,8 +534,8 @@ The following test cases are derived from the functional, non-functional and sec
 **Expected Result:**  
 The capture starts successfully and packets are captured from the selected interface.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Adapter contract and fake-session start/stop tests passed. Real interface packet capture was not verified.
+**Status:** Partial - real capture not verified.
 
 ---
 
@@ -555,8 +555,8 @@ The capture starts successfully and packets are captured from the selected inter
 **Expected Result:**  
 The session stops and a readable PCAPNG file is created for the session.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** PCAP/PCAPNG import tests passed, but live capture stop and PCAPNG creation were not verified.
+**Status:** Partial - live capture workflow not verified.
 
 ---
 
@@ -577,8 +577,8 @@ The session stops and a readable PCAPNG file is created for the session.
 **Expected Result:**  
 The file is accepted and processed through the same analysis pipeline used for a completed capture session.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests for file validation, import session creation, and analysis passed. Full user workflow was not verified.
+**Status:** Partial - automated import coverage only.
 
 ---
 
@@ -597,8 +597,8 @@ The file is accepted and processed through the same analysis pipeline used for a
 **Expected Result:**  
 At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated where applicable.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Zeek runner and analysis tests passed. Four Zeek fixture integration tests were skipped.
+**Status:** Partial - fixture verification pending.
 
 ---
 
@@ -617,8 +617,8 @@ At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated whe
 **Expected Result:**  
 The dashboard displays the alert and identifies its source and originating agent.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** The dashboard alert-display test was expected to fail because the feature is not implemented.
+**Status:** Blocked - see Issue #15.
 
 ---
 
@@ -638,8 +638,8 @@ The dashboard displays the alert and identifies its source and originating agent
 **Expected Result:**  
 The live dashboard refreshes at least every 5 seconds.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automatic dashboard refresh tests were expected to fail because the feature is not implemented.
+**Status:** Blocked - see Issue #15.
 
 ---
 
@@ -723,8 +723,8 @@ The agent is successfully registered and appears in the dashboard.
 **Expected Result:**  
 Protected operations are blocked before authentication and become available after successful authentication.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** The protected-operation authentication test was expected to fail because authentication is not implemented.
+**Status:** Blocked - see Issue #8.
 
 ---
 
@@ -1023,13 +1023,36 @@ The management API binds only to the configured management address and does not 
 
 # 22. Test Execution Summary
 
-This section will be filled during actual testing.
+## Automated test execution
 
-| Category | Planned | Passed | Failed | Not Run |
-|---|---:|---:|---:|---:|
-| Functional | 10 | 0 | 0 | 10 |
-| Non-Functional | 7 | 0 | 0 | 7 |
-| Security | 6 | 0 | 0 | 6 |
-| **Total** | **23** | **0** | **0** | **23** |
+**Command:** `python -m pytest tests -v`
+
+**Environment:** Windows, Python 3.14.3, pytest 9.1.1
+
+**Actual result:** 53 passed, 4 skipped, 4 xfailed, 0 unexpected failures. One Starlette deprecation warning was reported.
+
+**Lint command:** `python -m ruff check .`
+
+**Lint result:** All checks passed.
+
+| Result | Count | Interpretation |
+|---|---:|---|
+| Passed | 53 | Automated tests passed |
+| Skipped | 4 | Zeek fixture tests were skipped because the required test configuration was not enabled |
+| Expected failures (XFAIL) | 4 | Tests exposed known feature gaps: TC-05 dashboard alerts, TC-06 automatic dashboard refresh (two tests), and TC-10 authentication |
+| Unexpected failures | 0 | No unexpected test failures in this run |
+
+## Limitations and outstanding work
+
+- TC-01 adapter and fake-session tests passed, but real packet capture has not been demonstrated by those tests.
+- PCAP/PCAPNG import tests passed; this does not establish that all live capture requirements are satisfied.
+- TC-05 dashboard alert display remains blocked.
+- TC-06 automatic dashboard refresh remains blocked.
+- TC-10 authentication for protected operations remains blocked.
+- Four Zeek fixture tests were skipped and have not been verified in this run.
+- The full functional, non-functional and security test plan has not been completed. Tests not executed must remain Not Run until actual evidence is recorded.
+
+These automated results do not mean all planned test cases or application acceptance criteria have passed.
+
 
 The status will be updated after test execution. Tests must not be marked as passed before they are actually executed.
