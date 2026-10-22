@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
 DASHBOARD = (
     Path(__file__).parents[2]
     / "src"
@@ -13,10 +11,6 @@ DASHBOARD = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="TC-05 blocked: dashboard alert display is not implemented",
-)
 def test_tc05_dashboard_displays_alerts():
     """The dashboard must provide an alert display."""
     html = DASHBOARD.read_text(encoding="utf-8").lower()
