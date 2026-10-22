@@ -45,6 +45,11 @@ pps-agent status       # agent information
 
 The central service binds to `127.0.0.1` by default. Set `PPS_MGMT_HOST` / `PPS_MGMT_PORT` to change the management address.
 
+## Session recording
+
+Live adapters can use `SessionRecorder` for monotonic frame timestamps and one
+PCAPNG per session. See [usage and validation](docs/Session_Recording.md).
+
 ## Test and lint
 
 ```bash
