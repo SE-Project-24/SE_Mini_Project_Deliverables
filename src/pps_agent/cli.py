@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pps_agent import __version__
 from pps_agent.importer import InvalidCaptureFileError, import_pcap
+from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_contracts import SCHEMA_VERSION
 
 
@@ -15,15 +16,31 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"pps-agent {__version__}")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status", help="show agent and host information")
+
     imp = sub.add_parser("import", help="analyse an existing .pcap/.pcapng file as a session")
     imp.add_argument("file", type=Path)
     imp.add_argument("--agent-id", default="local")
     imp.add_argument("--results-root", type=Path, default=Path("results"))
+
+    sess = sub.add_parser("sessions", help="manage and list captured sessions")
+    sess_sub = sess.add_subparsers(dest="subcommand")
+
+    sess_list = sess_sub.add_parser("list", help="list retained sessions")
+    sess_list.add_argument("--agent-id", default=None)
+    sess_list.add_argument("--limit", type=int, default=DEFAULT_RETENTION)
+    sess_list.add_argument("--results-root", type=Path, default=Path("results"))
+
+    sess_prune = sess_sub.add_parser("prune", help="prune older sessions beyond retention limit")
+    sess_prune.add_argument("--agent-id", default=None)
+    sess_prune.add_argument("--keep", type=int, default=DEFAULT_RETENTION)
+    sess_prune.add_argument("--results-root", type=Path, default=Path("results"))
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "status":
         print(f"pps-agent {__version__} (schema {SCHEMA_VERSION}) on {platform.system()}")
         return 0
@@ -35,7 +52,26 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"session {session.id}: analysis {result.status.value}, {len(result.alerts)} alert(s)")
         return 0 if result.status.value == "succeeded" else 1
-    build_parser().print_help()
+    if args.command == "sessions":
+        if not args.subcommand:
+            parser.print_help()
+            return 0
+        db_path = args.results_root / "sessions.db"
+        with SessionStore(db_path) as store:
+            if args.subcommand == "list":
+                sessions = store.list_sessions(agent_id=args.agent_id, limit=args.limit)
+                print(f"Retained sessions ({len(sessions)}):")
+                for s in sessions:
+                    print(
+                        f"  {s.id} [{s.agent_id}] {s.interface} {s.start_time.isoformat()} {s.status}"
+                    )
+                return 0
+            if args.subcommand == "prune":
+                pruned = store.prune(agent_id=args.agent_id, keep_last=args.keep)
+                print(f"Pruned {len(pruned)} older session(s)")
+                return 0
+        return 0
+    parser.print_help()
     return 0
 
 

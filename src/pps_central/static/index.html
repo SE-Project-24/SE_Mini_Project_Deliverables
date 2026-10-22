@@ -5,13 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pocket Packet Sniffer</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #24292f; }
     .ok { color: #1a7f37; } .err { color: #cf222e; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }
+    th { background: #f6f8fa; }
+    tr:nth-child(even) { background: #fcfcfc; }
   </style>
 </head>
 <body>
   <h1>Pocket Packet Sniffer</h1>
   <p>Central service status: <span id="status">checking…</span></p>
+
+  <h2>Recent Sessions (Last 50)</h2>
+  <div id="sessions-container">
+    <table id="sessions-table">
+      <thead>
+        <tr>
+          <th>Session ID</th>
+          <th>Agent</th>
+          <th>Interface</th>
+          <th>Start Time (UTC)</th>
+          <th>Status</th>
+          <th>Artifacts</th>
+        </tr>
+      </thead>
+      <tbody id="sessions-body">
+        <tr><td colspan="6">Loading sessions…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
   <script>
     fetch("/api/v1/health")
       .then(r => r.json())
@@ -24,6 +48,33 @@
         const s = document.getElementById("status");
         s.textContent = "unreachable";
         s.className = "err";
+      });
+
+    fetch("/api/v1/sessions?limit=50")
+      .then(r => r.json())
+      .then(sessions => {
+        const tbody = document.getElementById("sessions-body");
+        tbody.innerHTML = "";
+        if (!sessions || sessions.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='6'>No recorded sessions yet.</td></tr>";
+          return;
+        }
+        for (const s of sessions) {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td><code>${s.id}</code></td>
+            <td>${s.agent_id}</td>
+            <td>${s.interface}</td>
+            <td>${s.start_time}</td>
+            <td>${s.status}</td>
+            <td>${s.artifacts_expired ? "expired" : "available"}</td>
+          `;
+          tbody.appendChild(row);
+        }
+      })
+      .catch(err => {
+        const tbody = document.getElementById("sessions-body");
+        tbody.innerHTML = "<tr><td colspan='6' class='err'>Failed to load sessions.</td></tr>";
       });
   </script>
 </body>
