@@ -534,8 +534,8 @@ The following test cases are derived from the functional, non-functional and sec
 **Expected Result:**  
 The capture starts successfully and packets are captured from the selected interface.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Adapter contract and fake-session start/stop tests passed. Real interface packet capture was not verified.
+**Status:** Partial - real capture not verified.
 
 ---
 
@@ -555,8 +555,8 @@ The capture starts successfully and packets are captured from the selected inter
 **Expected Result:**  
 The session stops and a readable PCAPNG file is created for the session.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** PCAP/PCAPNG import tests passed, but live capture stop and PCAPNG creation were not verified.
+**Status:** Partial - live capture workflow not verified.
 
 ---
 
@@ -577,8 +577,8 @@ The session stops and a readable PCAPNG file is created for the session.
 **Expected Result:**  
 The file is accepted and processed through the same analysis pipeline used for a completed capture session.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests for file validation, import session creation, and analysis passed. Full user workflow was not verified.
+**Status:** Partial - automated import coverage only.
 
 ---
 
@@ -597,8 +597,8 @@ The file is accepted and processed through the same analysis pipeline used for a
 **Expected Result:**  
 At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated where applicable.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Zeek runner and analysis tests passed. Four Zeek fixture integration tests were skipped.
+**Status:** Partial - fixture verification pending.
 
 ---
 
@@ -617,8 +617,8 @@ At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated whe
 **Expected Result:**  
 The dashboard displays the alert and identifies its source and originating agent.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** The dashboard alert-display test was expected to fail because the feature is not implemented.
+**Status:** Blocked - see Issue #15.
 
 ---
 
@@ -638,8 +638,8 @@ The dashboard displays the alert and identifies its source and originating agent
 **Expected Result:**  
 The live dashboard refreshes at least every 5 seconds.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automatic dashboard refresh tests were expected to fail because the feature is not implemented.
+**Status:** Blocked - see Issue #15.
 
 ---
 
@@ -723,8 +723,8 @@ The agent is successfully registered and appears in the dashboard.
 **Expected Result:**  
 Protected operations are blocked before authentication and become available after successful authentication.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** The protected-operation authentication test was expected to fail because authentication is not implemented.
+**Status:** Blocked - see Issue #8.
 
 ---
 
