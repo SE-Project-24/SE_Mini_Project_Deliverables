@@ -1,8 +1,7 @@
 
 """Test Plan ID: TC-06 — Dashboard Refresh.
 
-The current dashboard has no live refresh implementation.
-This test records that missing requirement as an expected failure.
+Implemented in #15: the dashboard refreshes every 5 seconds.
 """
 
 from pathlib import Path
