@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from pps_agent.analysis import analyze_completed_session
 from pps_agent.session import Session
+from pps_agent.session_store import SessionStore
 from pps_analysis.session_analysis import AnalysisResult, analyze_capture
 
 ALLOWED_SUFFIXES = (".pcap", ".pcapng")
@@ -44,7 +45,11 @@ def validate_capture_file(path: Path) -> None:
 
 
 def import_pcap(
-    source: Path, agent_id: str, results_root: Path, analyze=analyze_capture
+    source: Path,
+    agent_id: str,
+    results_root: Path,
+    analyze=analyze_capture,
+    session_store: SessionStore | None = None,
 ) -> tuple[Session, AnalysisResult]:
     """Create a completed session from ``source`` and run it through analysis."""
     source = Path(source)
@@ -58,6 +63,21 @@ def import_pcap(
 
     now = datetime.now(UTC)
     session = Session(
-        id=session_id, interface=IMPORT_INTERFACE, start_time=now, file_path=capture, stop_time=now
+        id=session_id,
+        interface=IMPORT_INTERFACE,
+        start_time=now,
+        file_path=capture,
+        stop_time=now,
+        agent_id=agent_id,
     )
+
+    if session_store is not None:
+        session_store.save(session, agent_id=agent_id)
+    else:
+        store = SessionStore(Path(results_root) / "sessions.db")
+        try:
+            store.save(session, agent_id=agent_id)
+        finally:
+            store.close()
+
     return session, analyze_completed_session(session, agent_id, results_root, analyze)

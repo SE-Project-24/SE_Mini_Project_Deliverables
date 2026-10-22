@@ -70,6 +70,16 @@ def test_import_creates_completed_session_and_runs_analysis(tmp_path):
     assert calls == [(session.file_path, str(session.id), "agent-1")]
     assert result.status is AnalysisStatus.SUCCEEDED
 
+    # Verify session is persisted in store
+    from pps_agent.session_store import SessionStore
+
+    with SessionStore(tmp_path / "sessions.db") as store:
+        persisted = store.get(session.id)
+        assert persisted is not None
+        assert persisted.id == session.id
+        assert persisted.agent_id == "agent-1"
+
+
 
 def test_rejected_file_creates_no_session(tmp_path):
     bad = tmp_path / "a.txt"
