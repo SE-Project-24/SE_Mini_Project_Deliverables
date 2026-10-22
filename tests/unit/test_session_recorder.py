@@ -17,7 +17,7 @@ def read_frames(path):
 def test_monotonic_submillisecond_timing_survives_wall_clock_step(tmp_path):
     epoch = 1_700_000_000_123_456_789
     with (
-        patch("pps_agent.recorder.time.monotonic_ns", side_effect=[100, 500100, 1000100, 2000100]),
+        patch("pps_agent.recorder.time.perf_counter_ns", side_effect=[100, 500100, 1000100, 2000100]),
         patch("pps_agent.recorder.time.time_ns", return_value=epoch) as wall,
     ):
         recorder = SessionRecorder("eth0", tmp_path)
