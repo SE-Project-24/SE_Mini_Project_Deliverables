@@ -85,3 +85,18 @@ def test_cli_import_rejects_bad_file(tmp_path, capsys):
     bad.write_text("x")
     assert main(["import", str(bad), "--results-root", str(tmp_path / "r")]) == 2
     assert "only .pcap and .pcapng" in capsys.readouterr().err
+
+def test_tc02_imported_capture_is_saved_as_pcapng(tmp_path):
+    """Test Plan ID: TC-02 — preserve PCAPNG format during import."""
+    source = tmp_path / "source.pcapng"
+    source.write_bytes(PCAPNG_HEADER)
+
+    results = tmp_path / "results"
+    session, result = import_pcap(
+        source, "agent-1", results, fake_analyze
+    )
+
+    assert session.file_path.name == "capture.pcapng"
+    assert session.file_path.read_bytes() == PCAPNG_HEADER
+    assert session.stop_time is not None
+    assert result.status is AnalysisStatus.SUCCEEDED
