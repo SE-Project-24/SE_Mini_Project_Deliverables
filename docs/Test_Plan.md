@@ -1023,13 +1023,36 @@ The management API binds only to the configured management address and does not 
 
 # 22. Test Execution Summary
 
-This section will be filled during actual testing.
+## Automated test execution
 
-| Category | Planned | Passed | Failed | Not Run |
-|---|---:|---:|---:|---:|
-| Functional | 10 | 0 | 0 | 10 |
-| Non-Functional | 7 | 0 | 0 | 7 |
-| Security | 6 | 0 | 0 | 6 |
-| **Total** | **23** | **0** | **0** | **23** |
+**Command:** `python -m pytest tests -v`
+
+**Environment:** Windows, Python 3.14.3, pytest 9.1.1
+
+**Actual result:** 53 passed, 4 skipped, 4 xfailed, 0 unexpected failures. One Starlette deprecation warning was reported.
+
+**Lint command:** `python -m ruff check .`
+
+**Lint result:** All checks passed.
+
+| Result | Count | Interpretation |
+|---|---:|---|
+| Passed | 53 | Automated tests passed |
+| Skipped | 4 | Zeek fixture tests were skipped because the required test configuration was not enabled |
+| Expected failures (XFAIL) | 4 | Tests exposed known feature gaps: TC-05 dashboard alerts, TC-06 automatic dashboard refresh (two tests), and TC-10 authentication |
+| Unexpected failures | 0 | No unexpected test failures in this run |
+
+## Limitations and outstanding work
+
+- TC-01 adapter and fake-session tests passed, but real packet capture has not been demonstrated by those tests.
+- PCAP/PCAPNG import tests passed; this does not establish that all live capture requirements are satisfied.
+- TC-05 dashboard alert display remains blocked.
+- TC-06 automatic dashboard refresh remains blocked.
+- TC-10 authentication for protected operations remains blocked.
+- Four Zeek fixture tests were skipped and have not been verified in this run.
+- The full functional, non-functional and security test plan has not been completed. Tests not executed must remain Not Run until actual evidence is recorded.
+
+These automated results do not mean all planned test cases or application acceptance criteria have passed.
+
 
 The status will be updated after test execution. Tests must not be marked as passed before they are actually executed.
