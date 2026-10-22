@@ -10,3 +10,6 @@ dist/
 coverage.xml
 htmlcov/
 .ruff_cache/
+
+# Agent output: sessions.db, captures and Zeek logs
+results/

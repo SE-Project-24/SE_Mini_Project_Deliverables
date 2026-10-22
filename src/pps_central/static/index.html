@@ -6,19 +6,48 @@
   <title>Pocket Packet Sniffer</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; color: #24292f; }
-    .ok { color: #1a7f37; } .err { color: #cf222e; }
+    .ok { color: #1a7f37; } .err { color: #cf222e; } .muted { color: #57606a; }
+    header { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: baseline; }
+    .table-wrap { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
-    th, td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }
+    th, td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; vertical-align: top; }
     th { background: #f6f8fa; }
     tr:nth-child(even) { background: #fcfcfc; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.85em; }
+    .badge.zeek { background: #ddf4ff; color: #0969da; }
+    .badge.anomaly { background: #fff8c5; color: #9a6700; }
+    @media (max-width: 600px) { body { margin: 1rem; } th, td { padding: 6px; } }
   </style>
 </head>
 <body>
-  <h1>Pocket Packet Sniffer</h1>
-  <p>Central service status: <span id="status">checking…</span></p>
+  <header>
+    <h1>Pocket Packet Sniffer</h1>
+    <p>Central service: <span id="status">checking…</span></p>
+    <p class="muted">Auto-refresh every 5 s · last updated <span id="updated">never</span></p>
+  </header>
+
+  <h2>Alerts</h2>
+  <div class="table-wrap">
+    <table id="alerts-table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>Source</th>
+          <th>Alert</th>
+          <th>Details</th>
+          <th>Hosts</th>
+          <th>Agent</th>
+          <th>Session</th>
+        </tr>
+      </thead>
+      <tbody id="alerts-body">
+        <tr><td colspan="7">Loading alerts…</td></tr>
+      </tbody>
+    </table>
+  </div>
 
   <h2>Recent Sessions (Last 50)</h2>
-  <div id="sessions-container">
+  <div class="table-wrap">
     <table id="sessions-table">
       <thead>
         <tr>
@@ -37,45 +66,104 @@
   </div>
 
   <script>
-    fetch("/api/v1/health")
-      .then(r => r.json())
-      .then(d => {
-        const s = document.getElementById("status");
+    const REFRESH_MS = 5000; // FR-11: live view refreshes at least every 5 seconds
+
+    // Builds rows with textContent so values from captures are never parsed as HTML.
+    function cell(text, className) {
+      const td = document.createElement("td");
+      td.textContent = text ?? "";
+      if (className) td.className = className;
+      return td;
+    }
+
+    function message(tbody, columns, text, className) {
+      const row = document.createElement("tr");
+      const td = cell(text, className);
+      td.colSpan = columns;
+      row.appendChild(td);
+      tbody.replaceChildren(row);
+    }
+
+    function badge(source) {
+      const td = document.createElement("td");
+      const span = document.createElement("span");
+      span.className = `badge ${source}`;
+      span.textContent = source;
+      td.appendChild(span);
+      return td;
+    }
+
+    async function getJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url}: ${response.status}`);
+      return response.json();
+    }
+
+    async function refreshStatus() {
+      const s = document.getElementById("status");
+      try {
+        const d = await getJson("/api/v1/health");
         s.textContent = `${d.status} (v${d.version}, schema ${d.schema_version})`;
         s.className = "ok";
-      })
-      .catch(() => {
-        const s = document.getElementById("status");
+      } catch {
         s.textContent = "unreachable";
         s.className = "err";
-      });
+      }
+    }
 
-    fetch("/api/v1/sessions?limit=50")
-      .then(r => r.json())
-      .then(sessions => {
-        const tbody = document.getElementById("sessions-body");
-        tbody.innerHTML = "";
-        if (!sessions || sessions.length === 0) {
-          tbody.innerHTML = "<tr><td colspan='6'>No recorded sessions yet.</td></tr>";
-          return;
-        }
-        for (const s of sessions) {
+    async function refreshAlerts() {
+      const tbody = document.getElementById("alerts-body");
+      try {
+        const alerts = await getJson("/api/v1/alerts?limit=200");
+        if (alerts.length === 0) return message(tbody, 7, "No alerts yet.");
+        tbody.replaceChildren(...alerts.map(a => {
           const row = document.createElement("tr");
-          row.innerHTML = `
-            <td><code>${s.id}</code></td>
-            <td>${s.agent_id}</td>
-            <td>${s.interface}</td>
-            <td>${s.start_time}</td>
-            <td>${s.status}</td>
-            <td>${s.artifacts_expired ? "expired" : "available"}</td>
-          `;
-          tbody.appendChild(row);
-        }
-      })
-      .catch(err => {
-        const tbody = document.getElementById("sessions-body");
-        tbody.innerHTML = "<tr><td colspan='6' class='err'>Failed to load sessions.</td></tr>";
-      });
+          const hosts = [a.src, a.dst].filter(Boolean).join(" → ");
+          row.append(
+            cell(a.time.replace("T", " ").replace("+00:00", "")),
+            badge(a.source),
+            cell(a.kind),
+            cell(a.message),
+            cell(hosts),
+            cell(a.agent_id),
+            cell(a.session_id.slice(0, 8)),
+          );
+          return row;
+        }));
+      } catch {
+        message(tbody, 7, "Failed to load alerts.", "err");
+      }
+    }
+
+    async function refreshSessions() {
+      const tbody = document.getElementById("sessions-body");
+      try {
+        const sessions = await getJson("/api/v1/sessions?limit=50");
+        if (sessions.length === 0) return message(tbody, 6, "No recorded sessions yet.");
+        tbody.replaceChildren(...sessions.map(s => {
+          const row = document.createElement("tr");
+          row.append(
+            cell(s.id),
+            cell(s.agent_id),
+            cell(s.interface),
+            cell(s.start_time),
+            cell(s.status),
+            cell(s.artifacts_expired ? "expired" : "available"),
+          );
+          return row;
+        }));
+      } catch {
+        message(tbody, 6, "Failed to load sessions.", "err");
+      }
+    }
+
+    async function refresh() {
+      await Promise.all([refreshStatus(), refreshAlerts(), refreshSessions()]);
+      document.getElementById("updated").textContent = new Date().toLocaleTimeString();
+    }
+
+    refresh();
+    setInterval(refresh, REFRESH_MS);
   </script>
 </body>
 </html>
