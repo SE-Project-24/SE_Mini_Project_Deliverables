@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -6,76 +6,172 @@
   <title>Pocket Packet Sniffer</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; color: #24292f; }
-    .ok { color: #1a7f37; } .err { color: #cf222e; }
+    .ok, .running { color: #1a7f37; }
+    .err { color: #cf222e; }
+    .stopped { color: #57606a; }
     table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
     th, td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }
     th { background: #f6f8fa; }
-    tr:nth-child(even) { background: #fcfcfc; }
+    button { padding: 6px 10px; margin-right: 5px; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
   </style>
 </head>
 <body>
   <h1>Pocket Packet Sniffer</h1>
-  <p>Central service status: <span id="status">checking…</span></p>
+  <p>Central service status: <span id="status">Checking...</span></p>
+
+  <h2>Capture by Network Interface</h2>
+  <p>Each interface has independent capture controls and status.</p>
+  <button id="refresh" type="button">Refresh Interfaces</button>
+  <p id="message" role="status" aria-live="polite"></p>
+  <table>
+    <thead><tr><th>Interface</th><th>Status</th><th>Actions</th><th>Session ID</th></tr></thead>
+    <tbody id="interfaces-body"><tr><td colspan="4">Loading interfaces...</td></tr></tbody>
+  </table>
 
   <h2>Recent Sessions (Last 50)</h2>
-  <div id="sessions-container">
-    <table id="sessions-table">
-      <thead>
-        <tr>
-          <th>Session ID</th>
-          <th>Agent</th>
-          <th>Interface</th>
-          <th>Start Time (UTC)</th>
-          <th>Status</th>
-          <th>Artifacts</th>
-        </tr>
-      </thead>
-      <tbody id="sessions-body">
-        <tr><td colspan="6">Loading sessions…</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <table>
+    <thead><tr><th>Session ID</th><th>Agent</th><th>Interface</th><th>Start Time (UTC)</th><th>Status</th><th>Artifacts</th></tr></thead>
+    <tbody id="sessions-body"><tr><td colspan="6">Loading sessions...</td></tr></tbody>
+  </table>
 
   <script>
-    fetch("/api/v1/health")
-      .then(r => r.json())
-      .then(d => {
-        const s = document.getElementById("status");
-        s.textContent = `${d.status} (v${d.version}, schema ${d.schema_version})`;
-        s.className = "ok";
-      })
-      .catch(() => {
-        const s = document.getElementById("status");
-        s.textContent = "unreachable";
-        s.className = "err";
-      });
+    const $ = id => document.getElementById(id);
 
-    fetch("/api/v1/sessions?limit=50")
-      .then(r => r.json())
-      .then(sessions => {
-        const tbody = document.getElementById("sessions-body");
-        tbody.innerHTML = "";
-        if (!sessions || sessions.length === 0) {
-          tbody.innerHTML = "<tr><td colspan='6'>No recorded sessions yet.</td></tr>";
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+      return data;
+    }
+
+    function message(text, error = false) {
+      $("message").textContent = text;
+      $("message").className = error ? "err" : "ok";
+    }
+
+    async function loadHealth() {
+      try {
+        const data = await api("/api/v1/health");
+        $("status").textContent = `${data.status} (v${data.version}, schema ${data.schema_version})`;
+        $("status").className = "ok";
+      } catch {
+        $("status").textContent = "unreachable";
+        $("status").className = "err";
+      }
+    }
+
+    async function loadInterfaces() {
+      const body = $("interfaces-body");
+      try {
+        const items = await api("/api/v1/interfaces");
+        body.replaceChildren();
+
+        if (!items.length) {
+          const row = body.insertRow();
+          row.insertCell().colSpan = 4;
+          row.cells[0].textContent = "No interfaces found.";
           return;
         }
-        for (const s of sessions) {
-          const row = document.createElement("tr");
-          row.innerHTML = `
-            <td><code>${s.id}</code></td>
-            <td>${s.agent_id}</td>
-            <td>${s.interface}</td>
-            <td>${s.start_time}</td>
-            <td>${s.status}</td>
-            <td>${s.artifacts_expired ? "expired" : "available"}</td>
-          `;
-          tbody.appendChild(row);
+
+        for (const item of items) {
+          const row = body.insertRow();
+          row.insertCell().textContent = item.name;
+          const status = row.insertCell();
+          status.textContent = item.status;
+          status.className = item.status === "running" ? "running" : "stopped";
+
+          const actions = row.insertCell();
+          const start = document.createElement("button");
+          start.textContent = "Start Capture";
+          start.disabled = item.status === "running";
+          start.onclick = () => startCapture(item.name);
+          actions.appendChild(start);
+
+          const stop = document.createElement("button");
+          stop.textContent = "Stop Capture";
+          stop.disabled = item.status !== "running" || !item.session_id;
+          stop.onclick = () => stopCapture(item.session_id);
+          actions.appendChild(stop);
+
+          row.insertCell().textContent = item.session_id || "—";
         }
-      })
-      .catch(err => {
-        const tbody = document.getElementById("sessions-body");
-        tbody.innerHTML = "<tr><td colspan='6' class='err'>Failed to load sessions.</td></tr>";
-      });
+      } catch (error) {
+        body.replaceChildren();
+        const row = body.insertRow();
+        row.insertCell().colSpan = 4;
+        row.cells[0].textContent = `Could not load interfaces: ${error.message}`;
+        row.cells[0].className = "err";
+      }
+    }
+
+    async function loadSessions() {
+      const body = $("sessions-body");
+      try {
+        const sessions = await api("/api/v1/sessions?limit=50");
+        body.replaceChildren();
+
+        if (!sessions.length) {
+          const row = body.insertRow();
+          row.insertCell().colSpan = 6;
+          row.cells[0].textContent = "No recorded sessions yet.";
+          return;
+        }
+
+        for (const s of sessions) {
+          const row = body.insertRow();
+          [s.id, s.agent_id, s.interface, s.start_time, s.status,
+           s.artifacts_expired ? "expired" : "available"].forEach(value => {
+            row.insertCell().textContent = String(value ?? "");
+          });
+        }
+      } catch (error) {
+        body.replaceChildren();
+        const row = body.insertRow();
+        row.insertCell().colSpan = 6;
+        row.cells[0].textContent = `Could not load sessions: ${error.message}`;
+      }
+    }
+
+    async function startCapture(name) {
+      message(`Starting capture on ${name}...`);
+      try {
+        await api("/api/v1/captures", {
+          method: "POST",
+          body: JSON.stringify({ interface: name })
+        });
+        message(`Capture started on ${name}.`);
+        await refreshDashboard();
+      } catch (error) {
+        message(`Could not start ${name}: ${error.message}`, true);
+      }
+    }
+
+    async function stopCapture(sessionId) {
+      if (!sessionId) return;
+      message("Stopping capture...");
+      try {
+        const session = await api(
+          `/api/v1/captures/${encodeURIComponent(sessionId)}/stop`,
+          { method: "POST" }
+        );
+        message(`Capture stopped on ${session.interface}.`);
+        await refreshDashboard();
+      } catch (error) {
+        message(`Could not stop capture: ${error.message}`, true);
+      }
+    }
+
+    async function refreshDashboard() {
+      await Promise.all([loadHealth(), loadInterfaces(), loadSessions()]);
+    }
+
+    $("refresh").addEventListener("click", refreshDashboard);
+    refreshDashboard();
+    setInterval(refreshDashboard, 5000);
   </script>
 </body>
 </html>
