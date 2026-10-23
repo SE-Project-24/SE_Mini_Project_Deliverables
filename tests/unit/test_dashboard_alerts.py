@@ -5,12 +5,11 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tests.auth_helpers import authenticated_client
-
 from pps_analysis.session_analysis import RESULT_FILE, AnalysisResult, AnalysisStatus
 from pps_central.alerts import collect_alerts
 from pps_central.app import STATIC_DIR, create_app
 from pps_contracts.alerts import SOURCE_ANOMALY, SOURCE_ZEEK, Alert
+from tests.unit.auth_helpers import authenticated_client
 
 
 def write_result(root: Path, session_id: str, agent_id: str, alerts: list[Alert]) -> None:
@@ -83,3 +82,5 @@ def test_dashboard_shows_alerts_and_refreshes_within_5_seconds():
 def test_dashboard_never_injects_data_as_html():
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "innerHTML" not in html
+
+

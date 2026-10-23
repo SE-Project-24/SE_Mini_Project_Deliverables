@@ -5,13 +5,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from tests.auth_helpers import authenticated_client
 
 from pps_agent import cli
 from pps_agent.session import Session
 from pps_agent.session_store import SessionStore
 from pps_central.app import app, create_app
 from pps_contracts import SCHEMA_VERSION
+from tests.unit.auth_helpers import authenticated_client
 
 
 def test_central_health_endpoint():
@@ -71,3 +71,5 @@ def test_agent_status_command(capsys):
 def test_agent_without_command_prints_help(capsys):
     assert cli.main([]) == 0
     assert "usage: pps-agent" in capsys.readouterr().out
+
+
