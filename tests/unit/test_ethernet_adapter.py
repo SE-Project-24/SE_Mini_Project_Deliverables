@@ -1,6 +1,7 @@
 """Unit tests for the Ethernet capture adapter (issue #10, FR-03). No real capture needed."""
 
 import os
+from typing import ClassVar
 from uuid import uuid4
 
 import pytest
@@ -18,7 +19,7 @@ class FakeSocket:
 
 
 class FakeSniffer:
-    instances = []
+    instances: ClassVar[list] = []
 
     def __init__(self, opened_socket, prn, store):
         self.socket = opened_socket
@@ -33,11 +34,14 @@ class FakeSniffer:
         self.running = False
 
 
+FRAME = b"\xff" * 60
+
+
 class FakePacket:
     wirelen = 1514
 
     def __bytes__(self):
-        return b"\xff" * 60
+        return FRAME
 
 
 @pytest.fixture
@@ -95,7 +99,7 @@ def test_captured_frames_reach_the_sink_with_wire_length(opened):
 
     FakeSniffer.instances[0].prn(FakePacket())
 
-    assert received == [(session_id, b"\xff" * 60, 1514)]
+    assert received == [(session_id, FRAME, 1514)]
 
 
 def test_stop_halts_the_sniffer_and_releases_the_socket(opened):
