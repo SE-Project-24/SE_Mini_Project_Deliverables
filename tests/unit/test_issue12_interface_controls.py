@@ -1,6 +1,6 @@
 ﻿from uuid import uuid4
 
-from fastapi.testclient import TestClient
+from tests.auth_helpers import authenticated_client
 
 from pps_agent.session_store import SessionStore
 from pps_central.app import create_app
@@ -53,7 +53,7 @@ def make_client(tmp_path):
     store = SessionStore(tmp_path / "sessions.db")
     app = create_app(session_store=store)
     app.state.capture_manager = FakeCaptureManager(store)
-    return TestClient(app)
+    return authenticated_client(app)
 
 
 def test_interfaces_endpoint_reports_individual_status(tmp_path):

@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from tests.auth_helpers import authenticated_client
 
 from pps_agent import cli
 from pps_agent.session import Session
@@ -39,7 +40,7 @@ def test_central_sessions_endpoints(tmp_path):
     store.save(session)
 
     custom_app = create_app(session_store=store)
-    client = TestClient(custom_app)
+    client = authenticated_client(custom_app)
 
     # List sessions
     res = client.get("/api/v1/sessions")

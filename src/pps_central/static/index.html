@@ -30,6 +30,24 @@
     <p class="muted">Auto-refresh every 5 s ? last updated <span id="updated">never</span></p>
   </header>
 
+  <section id="login-panel">
+    <h2>Sign in</h2>
+    <form id="login-form">
+      <label for="login-username">Username</label>
+      <input id="login-username" name="username" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" name="password" type="password"
+             autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <p id="login-message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="dashboard" hidden>
+  <p>Signed in as <strong id="current-user"></strong>
+    <button id="logout" type="button">Sign out</button>
+  </p>
+
   <h2>Capture by Network Interface</h2>
   <p>Each interface has independent capture controls and status.</p>
   <button id="refresh" type="button">Refresh Dashboard</button>
@@ -57,8 +75,11 @@
     </table>
   </div>
 
+  </section>
+
   <script>
     const REFRESH_MS = 5000;
+    let refreshTimer = null;
     const $ = id => document.getElementById(id);
 
     async function api(url, options = {}) {
@@ -237,9 +258,72 @@
       $("updated").textContent = new Date().toLocaleTimeString();
     }
 
+    async function showDashboard(user) {
+      $("login-panel").hidden = true;
+      $("dashboard").hidden = false;
+      $("current-user").textContent = `${user.username} (${user.role})`;
+      await refresh();
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(refresh, REFRESH_MS);
+    }
+
+    function showLogin(message = "") {
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = null;
+      $("dashboard").hidden = true;
+      $("login-panel").hidden = false;
+      $("login-message").textContent = message;
+      $("login-password").value = "";
+    }
+
+    $("login-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = $("login-form").querySelector("button[type=submit]");
+      button.disabled = true;
+      $("login-message").textContent = "Signing in...";
+      try {
+        const user = await api("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: $("login-username").value.trim(),
+            password: $("login-password").value
+          })
+        });
+        await showDashboard(user);
+      } catch (error) {
+        $("login-message").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("logout").addEventListener("click", async () => {
+      try {
+        await api("/api/v1/auth/logout", { method: "POST" });
+      } finally {
+        showLogin("You have signed out.");
+      }
+    });
+
+    async function refreshDashboard() {
+      try {
+        await api("/api/v1/auth/me");
+        await refresh();
+      } catch {
+        showLogin("Your session has expired. Please sign in again.");
+      }
+    }
+
     $("refresh").addEventListener("click", refreshDashboard);
-    refresh();
-    setInterval(refresh, REFRESH_MS);
+
+    (async () => {
+      try {
+        const user = await api("/api/v1/auth/me");
+        await showDashboard(user);
+      } catch {
+        showLogin();
+      }
+    })();
   </script>
 </body>
 </html>
