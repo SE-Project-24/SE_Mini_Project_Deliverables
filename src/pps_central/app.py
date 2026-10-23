@@ -5,10 +5,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_central import __version__
 from pps_central.alerts import collect_alerts
+from pps_central.capture_manager import CaptureManager
 from pps_contracts import SCHEMA_VERSION
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -32,6 +34,49 @@ def _get_store(request: Request) -> SessionStore:
 def health() -> dict:
     return {"status": "ok", "version": __version__, "schema_version": SCHEMA_VERSION}
 
+
+
+
+class CaptureRequest(BaseModel):
+    interface: str
+
+
+def _get_capture_manager(request: Request) -> CaptureManager:
+    manager = getattr(request.app.state, "capture_manager", None)
+    if manager is None:
+        manager = CaptureManager(_get_store(request))
+        request.app.state.capture_manager = manager
+    return manager
+
+
+@api.get("/interfaces")
+def list_interfaces(request: Request) -> list[dict]:
+    try:
+        return _get_capture_manager(request).interfaces()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@api.post("/captures")
+def start_capture(request: Request, body: CaptureRequest) -> dict:
+    try:
+        return _get_capture_manager(request).start(body.interface)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@api.post("/captures/{session_id}/stop")
+def stop_capture(request: Request, session_id: str) -> dict:
+    try:
+        return _get_capture_manager(request).stop(session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 @api.get("/sessions")
 def list_sessions(
