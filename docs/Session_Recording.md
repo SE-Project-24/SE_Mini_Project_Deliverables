@@ -40,3 +40,14 @@ sessions are valid header-only PCAPNG files. Wireshark GUI validation requires a
 host with Wireshark installed.
 
 Format reference: [PCAPNG block definitions](https://www.ietf.org/archive/id/draft-tuexen-opsawg-pcapng-05.html#name-block-definition).
+
+## Ethernet capture (issue #10, FR-03)
+
+`pps_capture.EthernetAdapter` is the first concrete `CaptureAdapter`. It opens the
+chosen interface in promiscuous mode and passes each raw Ethernet frame (link type 1)
+to a sink callback; `CaptureManager` uses the sink to feed a `SessionRecorder`.
+`pps_capture.list_interfaces()` lists the host's interfaces. The socket is opened
+synchronously in `start`, so missing raw-socket privileges raise
+`CapturePermissionError` (HTTP 403 from `POST /api/v1/captures`) instead of failing
+silently. Grant privileges with root, `CAP_NET_RAW` (Linux) or Administrator plus
+Npcap (Windows).

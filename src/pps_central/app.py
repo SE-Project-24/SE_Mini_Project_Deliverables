@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
+from pps_capture import CapturePermissionError
 from pps_central import __version__
 from pps_central.alerts import collect_alerts
 from pps_central.capture_manager import CaptureManager
@@ -63,6 +64,8 @@ def start_capture(request: Request, body: CaptureRequest) -> dict:
         return _get_capture_manager(request).start(body.interface)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except CapturePermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 

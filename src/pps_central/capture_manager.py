@@ -4,10 +4,9 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
-from scapy.all import AsyncSniffer, get_if_list
-
 from pps_agent.recorder import SessionRecorder
 from pps_agent.session_store import SessionStore
+from pps_capture import EthernetAdapter, list_interfaces
 
 
 class CaptureManager:
@@ -22,10 +21,24 @@ class CaptureManager:
         self.results_root = Path(results_root)
         self._lock = RLock()
         self._active: dict[str, dict] = {}
+        self._adapter = EthernetAdapter(self._record_frame)
+
+    def _record_frame(self, session_id: UUID, frame: bytes, wire_length: int) -> None:
+        item = self._active.get(str(session_id))
+        if item is None:
+            return
+        recorder = item["recorder"]
+        try:
+            recorder.write_frame(frame, original_length=wire_length)
+            recorder.session.packet_count += 1
+            recorder.session.byte_count += len(frame)
+        except (OSError, RuntimeError, ValueError):
+            # A packet arriving during shutdown must not crash the UI.
+            pass
 
     def interfaces(self) -> list[dict]:
         """Return interfaces available to Scapy and their capture status."""
-        names = sorted(set(get_if_list()))
+        names = list_interfaces()
         with self._lock:
             return [
                 {
@@ -56,8 +69,7 @@ class CaptureManager:
         if not interface:
             raise ValueError("An interface name is required")
 
-        available = set(get_if_list())
-        if interface not in available:
+        if interface not in list_interfaces():
             raise ValueError(f"Unknown network interface: {interface}")
 
         with self._lock:
@@ -69,47 +81,20 @@ class CaptureManager:
 
             recorder = SessionRecorder(interface, self.results_root)
             recorder.session.status = "running"
-
-            def record_packet(packet) -> None:
-                try:
-                    frame = bytes(packet)
-                    recorder.write_frame(
-                        frame,
-                        original_length=len(packet),
-                    )
-                    recorder.session.packet_count += 1
-                    recorder.session.byte_count += len(frame)
-                except (OSError, RuntimeError, ValueError):
-                    # A packet arriving during shutdown must not crash the UI.
-                    pass
-
-            sniffer = AsyncSniffer(
-                iface=interface,
-                prn=record_packet,
-                store=False,
-            )
+            session = recorder.session
+            sid = str(session.id)
+            # Registered first so frames arriving right after start are not lost.
+            self._active[sid] = {"interface": interface, "recorder": recorder}
 
             try:
-                sniffer.start()
-                session = recorder.session
+                self._adapter.start(session.id, interface, {"promiscuous": True})
                 self.store.save(session)
-                self._active[str(session.id)] = {
-                    "interface": interface,
-                    "recorder": recorder,
-                    "sniffer": sniffer,
-                }
             except Exception:
+                self._active.pop(sid, None)
                 try:
-                    if sniffer.running:
-                        sniffer.stop()
-                except (OSError, RuntimeError, ValueError) as cleanup_error:
-                    import warnings
-
-                    warnings.warn(
-                        f"Capture cleanup failed: {cleanup_error}",
-                        RuntimeWarning,
-                        stacklevel=2,
-                    )
+                    self._adapter.stop(session.id)
+                except KeyError:
+                    pass  # the adapter never started this session
                 finally:
                     recorder.stop()
                 raise
@@ -128,12 +113,10 @@ class CaptureManager:
             if item is None:
                 raise KeyError(f"No running capture session: {sid}")
 
-            sniffer = item["sniffer"]
             recorder = item["recorder"]
 
             try:
-                if sniffer.running:
-                    sniffer.stop()
+                self._adapter.stop(UUID(sid))
             except Exception as exc:
                 raise RuntimeError(
                     f"Could not stop capture on {item['interface']}: {exc}"
