@@ -18,7 +18,7 @@ Filters combine using logical AND.
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+from tests.auth_helpers import authenticated_client
 
 from pps_analysis.traffic import extract_traffic_from_pcap, filter_traffic
 from pps_central.app import create_app
@@ -85,7 +85,7 @@ def test_tc07_filter_traffic_integration(tmp_path):
 
     # Verify through Central API
     app = create_app(results_root=tmp_path)
-    client = TestClient(app)
+    client = authenticated_client(app)
 
     res_api = client.get(f"/api/v1/sessions/{session_id}/traffic?protocol=DNS&address=192.168.1.1")
     assert res_api.status_code == 200

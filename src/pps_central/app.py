@@ -212,6 +212,7 @@ def get_session_traffic(
     end_time: datetime | None = None,
     agent_id: str | None = None,
 ) -> list[dict]:
+    _require_user(request)
     provider: Callable[[str], list[TrafficRecord]] = request.app.state.traffic_provider
     records = provider(session_id)
     filtered = filter_traffic(records, protocol, address, start_time, end_time, agent_id)
@@ -228,6 +229,7 @@ def get_traffic(
     end_time: datetime | None = None,
     agent_id: str | None = None,
 ) -> list[dict]:
+    _require_user(request)
     traffic_provider: Callable[[str], list[TrafficRecord]] = request.app.state.traffic_provider
     fleet_provider: Callable[[], list[TrafficRecord]] = request.app.state.fleet_traffic_provider
 

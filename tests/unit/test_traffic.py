@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from scapy.all import ICMP, IP, TCP, Ether, IPv6, wrpcap
 
@@ -15,6 +16,7 @@ from pps_analysis.traffic import (
     load_session_traffic,
 )
 from pps_central.app import create_app
+from tests.auth_helpers import authenticated_client
 
 FIXTURE_HTTP_DNS = Path(__file__).parent.parent / "fixtures" / "http_dns.pcap"
 FIXTURE_ARP = Path(__file__).parent.parent / "fixtures" / "arp_spoof.pcap"
@@ -283,10 +285,11 @@ def test_load_session_traffic(tmp_path):
 def test_central_traffic_endpoints(tmp_path):
     records = extract_traffic_from_pcap(FIXTURE_HTTP_DNS, session_id="sess-api", agent_id="agent-test")
     app = create_app(
+        results_root=tmp_path,
         traffic_provider=lambda sid: records,
         fleet_traffic_provider=lambda: records,
     )
-    client = TestClient(app)
+    client = authenticated_client(app)
 
     # Session traffic endpoint
     res = client.get("/api/v1/sessions/sess-api/traffic?protocol=DNS")
@@ -313,7 +316,7 @@ def test_central_traffic_endpoints(tmp_path):
     sdir.mkdir()
     (sdir / "capture.pcap").write_bytes(FIXTURE_HTTP_DNS.read_bytes())
     app2 = create_app(results_root=tmp_path)
-    client2 = TestClient(app2)
+    client2 = authenticated_client(app2)
     res_default = client2.get("/api/v1/traffic?session_id=s1")
     assert res_default.status_code == 200
     assert len(res_default.json()) == 12
@@ -321,3 +324,17 @@ def test_central_traffic_endpoints(tmp_path):
     res_all = client2.get("/api/v1/traffic")
     assert res_all.status_code == 200
     assert len(res_all.json()) == 12
+
+
+@pytest.mark.parametrize("endpoint", ["/api/v1/sessions/sess-api/traffic", "/api/v1/traffic"])
+def test_traffic_endpoints_require_authentication(tmp_path, endpoint):
+    def unexpected_provider(*args):
+        pytest.fail("Unauthenticated requests must not load capture data")
+
+    app = create_app(
+        results_root=tmp_path,
+        traffic_provider=unexpected_provider,
+        fleet_traffic_provider=unexpected_provider,
+    )
+    client = TestClient(app)
+    assert client.get(endpoint).status_code == 401
