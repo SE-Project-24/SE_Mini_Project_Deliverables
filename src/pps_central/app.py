@@ -1,6 +1,8 @@
 """FastAPI application for the central service. All API routes live under /api/v1 (SAD 8.1)."""
 
 import os
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
@@ -200,13 +202,64 @@ def list_alerts(
     return [a.to_dict() for a in alerts]
 
 
+@api.get("/sessions/{session_id}/traffic")
+def get_session_traffic(
+    request: Request,
+    session_id: str,
+    protocol: str | None = None,
+    address: str | None = None,
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
+    agent_id: str | None = None,
+) -> list[dict]:
+    provider: Callable[[str], list[TrafficRecord]] = request.app.state.traffic_provider
+    records = provider(session_id)
+    filtered = filter_traffic(records, protocol, address, start_time, end_time, agent_id)
+    return [record.to_dict() for record in filtered]
+
+
+@api.get("/traffic")
+def get_traffic(
+    request: Request,
+    session_id: str | None = None,
+    protocol: str | None = None,
+    address: str | None = None,
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
+    agent_id: str | None = None,
+) -> list[dict]:
+    traffic_provider: Callable[[str], list[TrafficRecord]] = request.app.state.traffic_provider
+    fleet_provider: Callable[[], list[TrafficRecord]] = request.app.state.fleet_traffic_provider
+
+    records = traffic_provider(session_id) if session_id else fleet_provider()
+    filtered = filter_traffic(records, protocol, address, start_time, end_time, agent_id)
+    return [record.to_dict() for record in filtered]
+
+
 def create_app(
-    session_store: SessionStore | None = None, results_root: Path | None = None
+    session_store: SessionStore | None = None,
+    results_root: Path | None = None,
+    traffic_provider: Callable[[str], list[TrafficRecord]] | None = None,
+    fleet_traffic_provider: Callable[[], list[TrafficRecord]] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Pocket Packet Sniffer - Central", version=__version__)
     app.state.session_store = session_store
     app.state.results_root = Path(results_root) if results_root else DEFAULT_RESULTS_ROOT
     app.state.results_root.mkdir(parents=True, exist_ok=True)
+
+    def default_traffic_provider(session_id: str) -> list[TrafficRecord]:
+        return load_session_traffic(app.state.results_root, session_id)
+
+    def default_fleet_traffic_provider() -> list[TrafficRecord]:
+        records: list[TrafficRecord] = []
+        for session_dir in app.state.results_root.iterdir():
+            if session_dir.is_dir():
+                records.extend(load_session_traffic(app.state.results_root, session_dir.name))
+        return records
+
+    app.state.traffic_provider = traffic_provider or default_traffic_provider
+    app.state.fleet_traffic_provider = fleet_traffic_provider or default_fleet_traffic_provider
+
     app.state.auth_manager = AuthManager(app.state.results_root / "auth.db")
     admin_name = os.environ.get("PPS_BOOTSTRAP_ADMIN_USERNAME")
     admin_password = os.environ.get("PPS_BOOTSTRAP_ADMIN_PASSWORD")
