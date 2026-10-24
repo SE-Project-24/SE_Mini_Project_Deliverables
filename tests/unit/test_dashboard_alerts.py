@@ -5,12 +5,11 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from pps_analysis.session_analysis import RESULT_FILE, AnalysisResult, AnalysisStatus
 from pps_central.alerts import collect_alerts
 from pps_central.app import STATIC_DIR, create_app
 from pps_contracts.alerts import SOURCE_ANOMALY, SOURCE_ZEEK, Alert
+from tests.unit.auth_helpers import authenticated_client
 
 
 def write_result(root: Path, session_id: str, agent_id: str, alerts: list[Alert]) -> None:
@@ -48,7 +47,7 @@ def test_collect_alerts_handles_missing_root_and_unknown_session(tmp_path):
 
 def test_alerts_endpoint_returns_source_and_agent_labels(tmp_path):
     write_result(tmp_path, "s1", "agent-1", [alert("HTTP::SQL_Injection_Attacker", 5)])
-    response = TestClient(create_app(results_root=tmp_path)).get("/api/v1/alerts")
+    response = authenticated_client(create_app(results_root=tmp_path)).get("/api/v1/alerts")
 
     assert response.status_code == 200
     [body] = response.json()
@@ -60,13 +59,13 @@ def test_alerts_endpoint_returns_source_and_agent_labels(tmp_path):
 
 def test_alerts_endpoint_filters_by_agent_and_validates_limit(tmp_path):
     write_result(tmp_path, "s1", "agent-1", [alert("A", 1)])
-    client = TestClient(create_app(results_root=tmp_path))
+    client = authenticated_client(create_app(results_root=tmp_path))
     assert client.get("/api/v1/alerts", params={"agent_id": "other"}).json() == []
     assert client.get("/api/v1/alerts", params={"limit": 0}).status_code == 422
 
 
 def test_sessions_db_lives_under_configured_results_root(tmp_path):
-    client = TestClient(create_app(results_root=tmp_path))
+    client = authenticated_client(create_app(results_root=tmp_path))
     assert client.get("/api/v1/sessions").status_code == 200
     assert (tmp_path / "sessions.db").is_file()
 
@@ -83,3 +82,5 @@ def test_dashboard_shows_alerts_and_refreshes_within_5_seconds():
 def test_dashboard_never_injects_data_as_html():
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "innerHTML" not in html
+
+

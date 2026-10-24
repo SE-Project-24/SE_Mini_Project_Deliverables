@@ -11,6 +11,7 @@ from pps_agent.session import Session
 from pps_agent.session_store import SessionStore
 from pps_central.app import app, create_app
 from pps_contracts import SCHEMA_VERSION
+from tests.unit.auth_helpers import authenticated_client
 
 
 def test_central_health_endpoint():
@@ -39,7 +40,7 @@ def test_central_sessions_endpoints(tmp_path):
     store.save(session)
 
     custom_app = create_app(session_store=store)
-    client = TestClient(custom_app)
+    client = authenticated_client(custom_app)
 
     # List sessions
     res = client.get("/api/v1/sessions")
@@ -70,3 +71,5 @@ def test_agent_status_command(capsys):
 def test_agent_without_command_prints_help(capsys):
     assert cli.main([]) == 0
     assert "usage: pps-agent" in capsys.readouterr().out
+
+

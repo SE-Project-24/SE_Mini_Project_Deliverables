@@ -6,8 +6,6 @@ implementation. This test records the missing security requirement.
 
 from pathlib import Path
 
-import pytest
-
 APP_FILE = (
     Path(__file__).parents[2]
     / "src"
@@ -16,10 +14,6 @@ APP_FILE = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="TC-10 blocked: authentication is not implemented",
-)
 def test_tc10_protected_operation_requires_authentication():
     """Protected operations must reject unauthenticated requests."""
     source = APP_FILE.read_text(encoding="utf-8").lower()
