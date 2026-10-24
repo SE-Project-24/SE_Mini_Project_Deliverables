@@ -1,18 +1,23 @@
 """FastAPI application for the central service. All API routes live under /api/v1 (SAD 8.1)."""
 
-from collections.abc import Callable
-from datetime import datetime
+import os
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
 from pps_central import __version__
+from pps_central.alerts import collect_alerts
+from pps_central.auth import COOKIE_NAME, AuthManager
+from pps_central.capture_manager import CaptureManager
 from pps_contracts import SCHEMA_VERSION
 
 STATIC_DIR = Path(__file__).parent / "static"
+# Where agents write sessions.db and per-session analysis results (single-agent Sprint 1 setup).
+DEFAULT_RESULTS_ROOT = Path(os.environ.get("PPS_RESULTS_ROOT", "results"))
 
 api = APIRouter(prefix="/api/v1")
 
@@ -20,7 +25,7 @@ api = APIRouter(prefix="/api/v1")
 def _get_store(request: Request) -> SessionStore:
     store = getattr(request.app.state, "session_store", None)
     if store is None:
-        db_path = Path("results/sessions.db")
+        db_path = request.app.state.results_root / "sessions.db"
         db_path.parent.mkdir(parents=True, exist_ok=True)
         store = SessionStore(db_path)
         request.app.state.session_store = store
@@ -32,6 +37,130 @@ def health() -> dict:
     return {"status": "ok", "version": __version__, "schema_version": SCHEMA_VERSION}
 
 
+
+
+class UserCreateRequest(BaseModel):
+    username: str
+    password: str
+    role: str = "Operator"
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+def _get_auth(request: Request) -> AuthManager:
+    manager = getattr(request.app.state, "auth_manager", None)
+    if manager is None:
+        manager = AuthManager(request.app.state.results_root / "auth.db")
+        request.app.state.auth_manager = manager
+    return manager
+
+
+def _require_user(request: Request) -> dict:
+    user = _get_auth(request).authenticate(request.cookies.get(COOKIE_NAME))
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return user
+
+
+@api.post("/auth/login")
+def login(body: LoginRequest, request: Request, response: Response) -> dict:
+    try:
+        result = _get_auth(request).login(body.username, body.password)
+    except TimeoutError:
+        raise HTTPException(status_code=423, detail="Account temporarily locked") from None
+    except PermissionError:
+        raise HTTPException(status_code=401, detail="Invalid username or password") from None
+
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=result["token"],
+        httponly=True,
+        secure=os.environ.get("PPS_COOKIE_SECURE", "false").lower() == "true",
+        samesite="strict",
+        max_age=8 * 60 * 60,
+        path="/",
+    )
+    return {"username": result["username"], "role": result["role"]}
+
+
+@api.post("/auth/logout")
+def logout(request: Request, response: Response) -> dict:
+    _get_auth(request).logout(request.cookies.get(COOKIE_NAME))
+    response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="strict")
+    return {"status": "logged out"}
+
+
+@api.get("/auth/me")
+def current_user(request: Request) -> dict:
+    return _require_user(request)
+
+
+@api.post("/auth/users", status_code=201)
+def create_user(body: UserCreateRequest, request: Request) -> dict:
+    actor = _require_user(request)
+    if actor["role"] != "Admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+
+    try:
+        _get_auth(request).create_user(body.username, body.password, body.role)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        import sqlite3
+        if isinstance(exc, sqlite3.IntegrityError):
+            raise HTTPException(status_code=409, detail="Username already exists") from exc
+        raise
+
+    return {"username": body.username.strip(), "role": body.role}
+
+
+class CaptureRequest(BaseModel):
+    interface: str
+
+
+def _get_capture_manager(request: Request) -> CaptureManager:
+    manager = getattr(request.app.state, "capture_manager", None)
+    if manager is None:
+        manager = CaptureManager(_get_store(request))
+        request.app.state.capture_manager = manager
+    return manager
+
+
+@api.get("/interfaces")
+def list_interfaces(request: Request) -> list[dict]:
+    _require_user(request)
+    try:
+        return _get_capture_manager(request).interfaces()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@api.post("/captures")
+def start_capture(request: Request, body: CaptureRequest) -> dict:
+    _require_user(request)
+    try:
+        return _get_capture_manager(request).start(body.interface)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@api.post("/captures/{session_id}/stop")
+def stop_capture(request: Request, session_id: str) -> dict:
+    _require_user(request)
+    try:
+        return _get_capture_manager(request).stop(session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
 @api.get("/sessions")
 def list_sessions(
     request: Request,
@@ -39,6 +168,7 @@ def list_sessions(
     limit: int = Query(default=DEFAULT_RETENTION, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
+    _require_user(request)
     """List recent sessions, showing at least the last 50 sessions (SAD 8.2, FR-13)."""
     store = _get_store(request)
     sessions = store.list_sessions(agent_id=agent_id, limit=limit, offset=offset)
@@ -47,6 +177,7 @@ def list_sessions(
 
 @api.get("/sessions/{session_id}")
 def get_session(request: Request, session_id: str) -> dict:
+    _require_user(request)
     """Retrieve session metadata by session ID (SAD 8.2, FR-13)."""
     store = _get_store(request)
     session = store.get(session_id)
@@ -55,80 +186,36 @@ def get_session(request: Request, session_id: str) -> dict:
     return session.to_dict()
 
 
-@api.get("/sessions/{session_id}/traffic")
-def get_session_traffic(
+@api.get("/alerts")
+def list_alerts(
     request: Request,
-    session_id: str,
-    protocol: str | None = None,
-    address: str | None = None,
-    start_time: datetime | None = None,
-    end_time: datetime | None = None,
-) -> list[dict]:
-    """Return traffic observations for a session filtered by protocol, address, and time (SAD 8.2, FR-14)."""
-    traffic_provider = getattr(request.app.state, "traffic_provider", None)
-    if traffic_provider:
-        records: list[TrafficRecord] = traffic_provider(session_id)
-    else:
-        results_root = getattr(request.app.state, "results_root", Path("results"))
-        records = load_session_traffic(results_root, session_id)
-
-    filtered = filter_traffic(
-        records,
-        protocol=protocol,
-        address=address,
-        start_time=start_time,
-        end_time=end_time,
-    )
-    return [r.to_dict() for r in filtered]
-
-
-@api.get("/traffic")
-def get_fleet_traffic(
-    request: Request,
-    protocol: str | None = None,
-    address: str | None = None,
-    start_time: datetime | None = None,
-    end_time: datetime | None = None,
     agent_id: str | None = None,
     session_id: str | None = None,
-    limit: int = Query(default=100, ge=1, le=1000),
+    source: str | None = None,
+    limit: int = Query(default=200, ge=1, le=1000),
 ) -> list[dict]:
-    """Return traffic observations filtered by protocol, address, time range, and agent (combining with AND)."""
-    fleet_provider = getattr(request.app.state, "fleet_traffic_provider", None)
-    if fleet_provider:
-        records: list[TrafficRecord] = fleet_provider()
-    else:
-        results_root = getattr(request.app.state, "results_root", Path("results"))
-        records = []
-        if session_id:
-            records = load_session_traffic(results_root, session_id, agent_id or "local")
-        elif Path(results_root).is_dir():
-            for sdir in Path(results_root).iterdir():
-                if sdir.is_dir():
-                    records.extend(load_session_traffic(results_root, sdir.name, agent_id or "local"))
-
-    filtered = filter_traffic(
-        records,
-        protocol=protocol,
-        address=address,
-        start_time=start_time,
-        end_time=end_time,
-        agent_id=agent_id,
-    )
-    return [r.to_dict() for r in filtered[:limit]]
+    _require_user(request)
+    """Alerts from Zeek notices and anomaly flags, newest first, labelled by source and agent (FR-10)."""
+    alerts = collect_alerts(request.app.state.results_root, agent_id, session_id, source, limit)
+    return [a.to_dict() for a in alerts]
 
 
 def create_app(
-    session_store: SessionStore | None = None,
-    traffic_provider: Callable[[str], list[TrafficRecord]] | None = None,
-    fleet_traffic_provider: Callable[[], list[TrafficRecord]] | None = None,
-    results_root: Path = Path("results"),
+    session_store: SessionStore | None = None, results_root: Path | None = None
 ) -> FastAPI:
     app = FastAPI(title="Pocket Packet Sniffer - Central", version=__version__)
     app.state.session_store = session_store
-    app.state.traffic_provider = traffic_provider
-    app.state.fleet_traffic_provider = fleet_traffic_provider
-    app.state.results_root = results_root
+    app.state.results_root = Path(results_root) if results_root else DEFAULT_RESULTS_ROOT
+    app.state.results_root.mkdir(parents=True, exist_ok=True)
+    app.state.auth_manager = AuthManager(app.state.results_root / "auth.db")
+    admin_name = os.environ.get("PPS_BOOTSTRAP_ADMIN_USERNAME")
+    admin_password = os.environ.get("PPS_BOOTSTRAP_ADMIN_PASSWORD")
+    if admin_name and admin_password:
+        import sqlite3
+        try:
+            app.state.auth_manager.create_user(admin_name, admin_password, "Admin")
+        except sqlite3.IntegrityError:
+            pass
     app.include_router(api)
 
     @app.get("/", include_in_schema=False)

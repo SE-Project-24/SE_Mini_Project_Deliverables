@@ -44,11 +44,11 @@ class SessionRecorder:
         name = interface.encode("utf-8")
         if not name or len(name) > 65535:
             raise ValueError("interface must have 1 to 65535 UTF-8 bytes")
-        if time.get_clock_info("monotonic").resolution > 0.001:
-            raise RuntimeError("monotonic clock resolution exceeds 1 ms")
+        if time.get_clock_info("perf_counter").resolution > 0.001:
+            raise RuntimeError("perf_counter clock resolution exceeds 1 ms")
         self._lock = Lock()
         self._snaplen = snaplen
-        self._origin_mono = time.monotonic_ns()
+        self._origin_mono = time.perf_counter_ns()
         self._origin_utc = time.time_ns()
         self._last_elapsed = 0
         session_id = uuid4()
@@ -82,7 +82,7 @@ class SessionRecorder:
         with self._lock:
             if self._file.closed:
                 raise RuntimeError("session is stopped")
-            elapsed = time.monotonic_ns() - self._origin_mono
+            elapsed = time.perf_counter_ns() - self._origin_mono
             wire_length = len(frame) if original_length is None else original_length
             if not len(frame) <= wire_length <= 0xFFFFFFFF:
                 raise ValueError("original_length must fit uint32 and cover the captured frame")
@@ -111,7 +111,7 @@ class SessionRecorder:
         """Close the file before marking the session completed; safe to repeat."""
         with self._lock:
             if self.session.stop_time is None:
-                elapsed = max(self._last_elapsed, time.monotonic_ns() - self._origin_mono)
+                elapsed = max(self._last_elapsed, time.perf_counter_ns() - self._origin_mono)
                 self._file.close()
                 self.session.stop_time = self._datetime(self._origin_utc + elapsed)
             return self.session

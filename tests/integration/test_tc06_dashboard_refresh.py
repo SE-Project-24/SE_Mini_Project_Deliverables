@@ -1,13 +1,10 @@
 
 """Test Plan ID: TC-06 — Dashboard Refresh.
 
-The current dashboard has no live refresh implementation.
-This test records that missing requirement as an expected failure.
+Implemented in #15: the dashboard refreshes every 5 seconds.
 """
 
 from pathlib import Path
-
-import pytest
 
 DASHBOARD = (
     Path(__file__).parents[2]
@@ -18,10 +15,6 @@ DASHBOARD = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="TC-06 blocked: live dashboard refresh is not implemented",
-)
 def test_tc06_dashboard_refreshes_automatically():
     """The dashboard must implement periodic live updates."""
     html = DASHBOARD.read_text(encoding="utf-8")

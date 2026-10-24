@@ -26,7 +26,7 @@ remains a separate architecture requirement.
 
 At start, the recorder samples UTC and a local monotonic clock. Frame timestamps
 are that UTC origin plus monotonic elapsed nanoseconds, so later wall-clock changes
-do not reorder frames. The platform must report monotonic resolution <=1 ms.
+do not reorder frames. The platform's `perf_counter` clock (monotonic, high resolution) must report resolution <=1 ms.
 Tests use known 0.5 ms increments and a backwards UTC step, then check exact encoded
 times through Scapy's independent PCAPNG reader. This validates local timestamp
 calculation and serialization, not hardware arrival latency, UTC clock accuracy,
