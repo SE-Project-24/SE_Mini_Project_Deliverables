@@ -1,7 +1,8 @@
-﻿from uuid import uuid4
+﻿from uuid import UUID, uuid4
 
 import pytest
 
+from pps_capture import CapturePermissionError
 from pps_central import capture_manager as cm
 
 
@@ -34,17 +35,18 @@ class FakeRecorder:
         return self.session
 
 
-class FakeSniffer:
-    def __init__(self, iface, prn, store):
-        self.iface = iface
-        self.prn = prn
-        self.running = False
+class FakeAdapter:
+    """Stands in for EthernetAdapter so no raw socket is opened."""
 
-    def start(self):
-        self.running = True
+    def __init__(self, sink):
+        self.sink = sink
+        self.active = set()
 
-    def stop(self):
-        self.running = False
+    def start(self, session_id, interface_id, options):
+        self.active.add(session_id)
+
+    def stop(self, session_id):
+        self.active.remove(session_id)
 
 
 class FakeStore:
@@ -57,9 +59,9 @@ class FakeStore:
 
 @pytest.fixture
 def manager_setup(monkeypatch, tmp_path):
-    monkeypatch.setattr(cm, "get_if_list", lambda: ["eth0", "wlan0"])
+    monkeypatch.setattr(cm, "list_interfaces", lambda: ["eth0", "wlan0"])
     monkeypatch.setattr(cm, "SessionRecorder", FakeRecorder)
-    monkeypatch.setattr(cm, "AsyncSniffer", FakeSniffer)
+    monkeypatch.setattr(cm, "EthernetAdapter", FakeAdapter)
     store = FakeStore()
     manager = cm.CaptureManager(store, tmp_path)
     return manager, store
@@ -106,3 +108,29 @@ def test_unknown_session_cannot_be_stopped(manager_setup):
 
     with pytest.raises(KeyError, match="No running capture session"):
         manager.stop(str(uuid4()))
+
+
+def test_frames_from_the_adapter_reach_the_session_recorder(manager_setup):
+    manager, _ = manager_setup
+    session = manager.start("eth0")
+    recorder = manager._active[session["id"]]["recorder"]
+
+    manager._adapter.sink(UUID(session["id"]), b"x" * 60, 60)
+
+    assert recorder.session.packet_count == 1
+    assert recorder.session.byte_count == 60
+
+
+def test_permission_error_on_start_cleans_up_and_propagates(manager_setup):
+    manager, store = manager_setup
+
+    def deny(session_id, interface_id, options):
+        raise CapturePermissionError("Not permitted to capture on eth0")
+
+    manager._adapter.start = deny
+
+    with pytest.raises(CapturePermissionError, match="Not permitted"):
+        manager.start("eth0")
+
+    assert manager.interfaces()[0]["status"] == "stopped"
+    assert store.saved == []
