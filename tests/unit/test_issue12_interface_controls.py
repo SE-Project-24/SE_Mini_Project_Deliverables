@@ -1,9 +1,8 @@
-﻿from uuid import uuid4
-
-from fastapi.testclient import TestClient
+from uuid import uuid4
 
 from pps_agent.session_store import SessionStore
 from pps_central.app import create_app
+from tests.unit.auth_helpers import authenticated_client
 
 
 class FakeCaptureManager:
@@ -53,7 +52,7 @@ def make_client(tmp_path):
     store = SessionStore(tmp_path / "sessions.db")
     app = create_app(session_store=store)
     app.state.capture_manager = FakeCaptureManager(store)
-    return TestClient(app)
+    return authenticated_client(app)
 
 
 def test_interfaces_endpoint_reports_individual_status(tmp_path):
@@ -126,3 +125,5 @@ def test_dashboard_contains_capture_controls(tmp_path):
     assert "Start Capture" in response.text
     assert "Stop Capture" in response.text
     assert "/api/v1/interfaces" in response.text
+
+

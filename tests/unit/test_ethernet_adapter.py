@@ -185,19 +185,20 @@ def test_real_unprivileged_start_fails_with_a_clear_error():
 
 
 def test_api_returns_403_with_the_privilege_message(tmp_path):
-    from fastapi.testclient import TestClient
-
     from pps_agent.session_store import SessionStore
     from pps_central.app import create_app
+    from tests.auth_helpers import authenticated_client
 
     class DeniedManager:
         def start(self, interface):
             raise CapturePermissionError(f"Not permitted to capture on {interface}")
 
-    app = create_app(session_store=SessionStore(tmp_path / "sessions.db"))
+    app = create_app(
+        session_store=SessionStore(tmp_path / "sessions.db"), results_root=tmp_path
+    )
     app.state.capture_manager = DeniedManager()
 
-    response = TestClient(app).post("/api/v1/captures", json={"interface": "eth0"})
+    response = authenticated_client(app).post("/api/v1/captures", json={"interface": "eth0"})
 
     assert response.status_code == 403
     assert "Not permitted to capture on eth0" in response.json()["detail"]
