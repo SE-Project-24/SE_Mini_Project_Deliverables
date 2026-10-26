@@ -1,6 +1,7 @@
 """FastAPI application for the central service. All API routes live under /api/v1 (SAD 8.1)."""
 
 import os
+import sqlite3
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
 from pps_capture import CapturePermissionError
 from pps_central import __version__
+from pps_central.agents import AgentRegistry
 from pps_central.alerts import collect_alerts
 from pps_central.auth import COOKIE_NAME, AuthManager
 from pps_central.capture_manager import CaptureManager
@@ -118,6 +120,66 @@ def create_user(body: UserCreateRequest, request: Request) -> dict:
         raise
 
     return {"username": body.username.strip(), "role": body.role}
+
+
+class AgentCreateRequest(BaseModel):
+    name: str
+
+
+def _require_admin(request: Request) -> dict:
+    user = _require_user(request)
+    if user["role"] != "Admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+    return user
+
+
+def _require_agent(request: Request) -> dict:
+    """Authenticate an agent by `Authorization: Bearer <api-key>` (SAD 8.1, SEC-REQ-06)."""
+    scheme, _, key = request.headers.get("Authorization", "").partition(" ")
+    agent = request.app.state.agent_registry.authenticate(key if scheme == "Bearer" else None)
+    if agent is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Unknown, revoked or malformed agent credential",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return agent
+
+
+@api.post("/agents", status_code=201)
+def register_agent(body: AgentCreateRequest, request: Request, response: Response) -> dict:
+    """Register an agent and return its API key. The key is shown only in this response (FR-18)."""
+    admin = _require_admin(request)
+    try:
+        agent, api_key = request.app.state.agent_registry.register(body.name, admin["username"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="Agent name already exists") from exc
+    response.headers["Cache-Control"] = "no-store"
+    return {"agent": agent, "api_key": api_key}
+
+
+@api.get("/agents")
+def list_agents(request: Request) -> list[dict]:
+    _require_user(request)
+    return request.app.state.agent_registry.list_agents()
+
+
+@api.post("/agents/{agent_id}/revoke")
+def revoke_agent(agent_id: str, request: Request) -> dict:
+    _require_admin(request)
+    if not request.app.state.agent_registry.revoke(agent_id):
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return {"agent_id": agent_id, "revoked": True}
+
+
+@api.post("/agent/heartbeat")
+def agent_heartbeat(request: Request) -> dict:
+    """Agent check-in. Rejects unregistered or revoked agents before doing anything else."""
+    agent = _require_agent(request)
+    request.app.state.agent_registry.touch(agent["agent_id"])
+    return {"agent_id": agent["agent_id"], "name": agent["name"], "status": "ok"}
 
 
 class CaptureRequest(BaseModel):
@@ -266,6 +328,7 @@ def create_app(
     app.state.fleet_traffic_provider = fleet_traffic_provider or default_fleet_traffic_provider
 
     app.state.auth_manager = AuthManager(app.state.results_root / "auth.db")
+    app.state.agent_registry = AgentRegistry(app.state.results_root / "agents.db")
     admin_name = os.environ.get("PPS_BOOTSTRAP_ADMIN_USERNAME")
     admin_password = os.environ.get("PPS_BOOTSTRAP_ADMIN_PASSWORD")
     if admin_name and admin_password:
