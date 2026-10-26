@@ -31,3 +31,21 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
+
+  zeek-detections:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Pull pinned Zeek
+        run: docker pull zeek/zeek:9.0.0
+      - name: Verify real Zeek detections (TC-04 and TC-05)
+        env:
+          PPS_RUN_ZEEK_TESTS: "1"
+          PPS_ZEEK_MODE: docker
+        run: pytest tests/integration/test_zeek_fixtures.py -v

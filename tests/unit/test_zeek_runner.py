@@ -34,7 +34,9 @@ def test_docker_command_mounts_pcap_read_only_without_network(tmp_path):
     assert f"{FIXTURE.resolve().parent}:/pcap:ro" in cmd
     assert f"{tmp_path.resolve()}:/out" in cmd
     assert cmd[cmd.index(zeek_runner.DOCKER_IMAGE) + 1 :] == [
-        "zeek", "-r", "/pcap/http_dns.pcap", "-C", "LogAscii::use_json=T", *zeek_runner.DEFAULT_SCRIPTS,
+        "zeek", "-r", "/pcap/http_dns.pcap", "-C", "LogAscii::use_json=T",
+        *[f"/pps-scripts/{Path(s).name}" if Path(s).is_absolute() else s
+          for s in zeek_runner.DEFAULT_SCRIPTS],
     ]
 
 
