@@ -16,13 +16,18 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pps_analysis.ap_evidence import load_allowlist, write_ap_evidence
+
 DOCKER_IMAGE = os.environ.get("PPS_ZEEK_IMAGE", "zeek/zeek:9.0.0")
 MODES = ("native", "docker")
-# Stock Zeek detection scripts loaded on every run. Custom PPS scripts (#21) join this list.
+# Stock and packaged PPS detection scripts loaded on every run.
+SCRIPT_DIR = Path(__file__).resolve().parent / "zeek"
 DEFAULT_SCRIPTS = (
     "protocols/http/detect-sql-injection",
     "protocols/ftp/detect-bruteforcing",
     "protocols/ssh/detect-bruteforcing",
+    str(SCRIPT_DIR / "arp-spoof.zeek"),
+    str(SCRIPT_DIR / "evil-twin.zeek"),
 )
 
 
@@ -64,10 +69,13 @@ def build_command(
     if mode == "native":
         return ["zeek", "-r", str(pcap.resolve()), *zeek_args]
     if mode == "docker":
+        zeek_args = [f"/pps-scripts/{Path(arg).name}" if arg in DEFAULT_SCRIPTS
+                     and Path(arg).is_absolute() else arg for arg in zeek_args]
         return [
             "docker", "run", "--rm", "--network", "none",
             "-v", f"{pcap.resolve().parent}:/pcap:ro",
             "-v", f"{out_dir.resolve()}:/out",
+            "-v", f"{SCRIPT_DIR}:/pps-scripts:ro",
             "-w", "/out",
             DOCKER_IMAGE,
             "zeek", "-r", f"/pcap/{pcap.name}", *zeek_args,
@@ -85,6 +93,7 @@ def run_zeek(
     mode: str | None = None,
     timeout: int = 300,
     scripts: tuple[str, ...] = DEFAULT_SCRIPTS,
+    ap_allowlist: Path | None = None,
 ) -> ZeekResult:
     pcap = Path(pcap)
     if not pcap.is_file():
@@ -92,6 +101,15 @@ def run_zeek(
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     mode = mode or detect_mode()
+    if str(SCRIPT_DIR / "evil-twin.zeek") in scripts:
+        evidence = out_dir / "pps-ap-evidence.zeek"
+        policy = ap_allowlist or os.environ.get("PPS_AP_ALLOWLIST")
+        try:
+            write_ap_evidence(pcap, evidence, load_allowlist(Path(policy) if policy else None))
+        except (OSError, ValueError, TypeError, EOFError) as exc:
+            return ZeekResult(1, out_dir, stderr=f"AP evidence preparation failed: {exc}")
+        scripts = (*scripts, str(evidence.resolve()) if mode == "native"
+                   else "/out/pps-ap-evidence.zeek")
     proc = subprocess.run(
         build_command(pcap, out_dir, mode, scripts),
         cwd=out_dir, capture_output=True, text=True, timeout=timeout, check=False,
@@ -104,12 +122,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("pcap", type=Path)
     parser.add_argument("--out", type=Path, help="log directory (default: a temp dir)")
     parser.add_argument("--mode", choices=MODES, help="default: auto-detect")
+    parser.add_argument("--ap-allowlist", type=Path, help="JSON SSID-to-BSSID allowlist")
     parser.add_argument("--lines", type=int, default=3, help="lines to print per log")
     args = parser.parse_args(argv)
 
     out_dir = args.out or Path(tempfile.mkdtemp(prefix="pps-zeek-"))
     try:
-        result = run_zeek(args.pcap, out_dir, args.mode)
+        result = run_zeek(args.pcap, out_dir, args.mode, ap_allowlist=args.ap_allowlist)
     except (ZeekUnavailableError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -65,3 +65,56 @@ Unit tests mock Zeek and always run. The integration tests run real Zeek and are
 PPS_RUN_ZEEK_TESTS=1 pytest tests/integration/test_zeek_fixtures.py     # bash
 $env:PPS_RUN_ZEEK_TESTS=1; pytest tests/integration/test_zeek_fixtures.py  # PowerShell
 ```
+
+## Custom LAN detections (FR-08, issue #21)
+
+Every default run loads the packaged `arp-spoof.zeek` and `evil-twin.zeek`
+policies in native and Docker modes. Findings use the existing `notice.log` →
+session alerts → dashboard path, with source `zeek`.
+
+- `PPS::ARP_Binding_Conflict`: a sender IPv4 address is claimed by a different MAC
+  within 60 seconds of its previous observation. Requests and replies contribute;
+  zero-address probes are ignored. The notice includes both MACs and the IP.
+  Repeated identical claims do not generate new conflicts. The window is a Zeek
+  redefinable constant, `PPS::arp_window`.
+- `PPS::Unexpected_BSSID`: a beacon or probe response advertises a configured SSID
+  from a BSSID outside its approved set. One notice per unexpected SSID/BSSID pair
+  per capture retains the packet timestamp. Multiple approved BSSIDs are supported.
+
+Configure AP detection with an operator-maintained JSON file, for example:
+
+```json
+{"PES-Campus": ["02:aa:00:00:00:01"]}
+```
+
+```bash
+export PPS_AP_ALLOWLIST=/absolute/path/to/ap_allowlist.json
+python -m pps_analysis.zeek_runner tests/fixtures/evil_twin_beacons.pcap --out /tmp/pps-ap-demo
+# Or pass --ap-allowlist /absolute/path/to/ap_allowlist.json for a single CLI run.
+```
+
+The environment variable also applies to completed-session analysis on the agent.
+Do not use the synthetic fixture allowlist for a real deployment. **Without an
+allowlist, AP detection is inactive**; unknown SSIDs are outside the configured
+policy. No first-seen AP is automatically trusted. Invalid policy files fail the
+analysis explicitly rather than silently disabling detection.
+
+Zeek's native ARP events supply ARP evidence. For Wi-Fi, Scapy streams management
+frames from the original PCAP/PCAPNG (including Radiotap) into
+`pps-ap-evidence.zeek` in the output directory. This generated handler passes
+packet times and byte-preserving, hex-escaped SSID/BSSID observations to the
+packaged Zeek policy; **Zeek performs the allowlist decision and emits notices**.
+The sidecar is generated locally, not loaded from the capture as executable text.
+Docker mounts the packaged policies read-only; generated evidence is under `/out`.
+The capture is read a second time when an AP allowlist is configured, and the
+sidecar grows with the number of matching management frames.
+
+These notices indicate suspected behavior: legitimate ARP failover or an outdated
+AP allowlist can trigger them. They do not establish that an attack occurred.
+
+TC-04/TC-05 integration tests verify attack notices, evidence and timestamps,
+benign repeated ARP/probes/expired bindings, approved APs and unknown SSIDs:
+
+```bash
+PPS_RUN_ZEEK_TESTS=1 pytest tests/integration/test_zeek_fixtures.py
+```
