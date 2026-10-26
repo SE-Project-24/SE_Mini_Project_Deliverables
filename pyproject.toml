@@ -33,6 +33,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 pps_central = ["static/*"]
+pps_analysis = ["zeek/*.zeek"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
