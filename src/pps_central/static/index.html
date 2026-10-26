@@ -27,7 +27,7 @@
   <header>
     <h1>Pocket Packet Sniffer</h1>
     <p>Central service: <span id="status">Checking...</span></p>
-    <p class="muted">Auto-refresh every 5 s ? last updated <span id="updated">never</span></p>
+    <p class="muted">Auto-refresh every 5 s &middot; last updated <span id="updated">never</span></p>
   </header>
 
   <section id="login-panel">
@@ -154,7 +154,7 @@
           stop.addEventListener("click", () => stopCapture(item.session_id));
           actions.appendChild(stop);
 
-          addCell(row, item.session_id || "?");
+          addCell(row, item.session_id || "\u2014");
         }
       } catch (error) {
         showTableMessage(body, 4, `Could not load interfaces: ${error.message}`, true);
@@ -187,7 +187,7 @@
 
           addCell(row, alert.kind);
           addCell(row, alert.message);
-          addCell(row, [alert.src, alert.dst].filter(Boolean).join(" ? "));
+          addCell(row, [alert.src, alert.dst].filter(Boolean).join(" \u2192 "));
           addCell(row, alert.agent_id);
           addCell(row, (alert.session_id || "").slice(0, 8));
         }
