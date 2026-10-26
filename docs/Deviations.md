@@ -1,0 +1,128 @@
+# Deviations from the Submitted Documents
+
+**Project:** Pocket Packet Sniffer (PPS)
+**Baseline documents:** [SRS](SRS.md) v1.2, [Software Architecture and Design Specification](Software_Architecture_and_Design_Specification.md) v1.1, [Test Plan](Test_Plan.md) PPS-TP-01
+**Status:** Draft after Sprint 1 (updated 26 Oct 2026). To be finalised at the end of Sprint 2.
+
+This document lists every place where the implementation differs from what the SRS, SAD or Test Plan specified, with the reason for the change and its effect. Each entry links to the GitHub issue or pull request where the change was made.
+
+## Summary
+
+| ID | Area | Baseline | Type | Status |
+|---|---|---|---|---|
+| DEV-01 | Packaging | SAD 6.1 | Simplified | Accepted |
+| DEV-02 | Central reads agent data directly | SAD 3.3, 3.4, D-01/D-02, A-10 | Interim shortcut | Open, Sprint 2 (#18, #19) |
+| DEV-03 | Capture controlled in-process by the central service | SAD 3.3 C-04, A-01; SAD 7 command flow | Interim shortcut | Open, Sprint 2 (#17, #18) |
+| DEV-04 | PCAP import through the agent CLI, not a browser upload | SAD 7 import flow, SRS 4.1.2 | Reduced scope | Open |
+| DEV-05 | Zeek only writes logs that have entries | SRS FR-07 | Clarification | Accepted |
+| DEV-06 | Zeek deployment via Docker or native install, pinned to 9.0.0 | SAD A-06, G-07 | Implementation choice | Accepted |
+| DEV-07 | Stock Zeek detectors added; demo alert uses SQL-injection detection | SRS 4.2 | Addition | Accepted |
+| DEV-08 | Timestamps use `perf_counter` instead of `monotonic` | SRS FR-04 | Implementation choice | Accepted |
+| DEV-09 | No CSRF token; strict same-site cookie instead | SAD 8.2 | Simplified | Accepted for single-origin deployment |
+| DEV-10 | Session cookie not marked `Secure` by default; TLS not yet enabled | SRS SEC-REQ-02 | Not yet implemented | Open, Sprint 2 (#19) |
+| DEV-11 | Real-Zeek integration tests are opt-in in CI | Test Plan 8.1 | Test approach | Accepted |
+| DEV-12 | Sprint 1 scope and ownership changes | Backlog plan | Planning | Recorded |
+
+## Details
+
+### DEV-01: Single installable project instead of six packages
+
+- **Baseline:** SAD 6.1 proposes six independently installable packages (`pps-contracts`, `pps-central`, `pps-ui`, `pps-agent`, `pps-capture`, `pps-analysis`).
+- **Implemented:** One `pyproject.toml` that installs six separate Python packages under `src/` with the same names and boundaries (`pps_contracts`, `pps_central`, `pps_agent`, `pps_capture`, `pps_analysis`). The UI (`pps-ui`) is a static page served by the central service from `src/pps_central/static/` rather than a separate build.
+- **Reason:** Six distributions add packaging and versioning overhead that a four-person, two-week project could not justify. The package boundaries and contracts from SAD 6.1 are kept, so they can be split later without code changes.
+- **Impact:** NFR-04 coverage is still measured per package (`pytest --cov`). Packages cannot be installed on their own.
+- **Reference:** #3 (PR #34)
+
+### DEV-02: Central service reads the agent's local results directly
+
+- **Baseline:** Agents keep their own metadata store (D-02) and send summaries through the Reporting Client and Outbox (A-10) to the central ingestion service, which stores them in the central metadata store (D-01). Databases are not shared.
+- **Implemented:** For the single-host Sprint 1 setup, the central service reads the agent's `results/` directory directly: `sessions.db` for session metadata and each session's `analysis.json` for alerts. The location is configurable with `PPS_RESULTS_ROOT`.
+- **Reason:** It delivered a working end-to-end flow (import, Zeek analysis, alerts on the dashboard) in Sprint 1, before agent registration and reporting existed.
+- **Impact:** Works only when the agent and central service run on the same machine. Multi-agent monitoring (FR-19) requires the reporting path.
+- **Plan:** Replace with authenticated agent reporting in Sprint 2 (#17, #18). If not completed, this remains a documented limitation.
+- **Reference:** #14 (PR #42), #15 (PR #44)
+
+### DEV-03: Live capture controlled in-process by the central service
+
+- **Baseline:** The browser asks the central API to start a session; the central service records a durable command; the agent polls for it, runs the capture and acknowledges (SAD 3.3 C-04 and A-01, SAD 7 sequence).
+- **Implemented:** The central service starts and stops captures directly through `CaptureManager`, which uses the Ethernet capture adapter and session recorder on the same host.
+- **Reason:** Same as DEV-02: there is no agent registry or command channel yet.
+- **Impact:** Capture runs on the machine hosting the dashboard, and the central process needs packet-capture privileges (and Npcap on Windows). This conflicts with the SAD's "unprivileged central service" principle.
+- **Plan:** Move capture control behind the agent command channel in Sprint 2 (#17, #18), or record as a limitation.
+- **Reference:** #10 (PR #48), #12 (PR #46)
+
+### DEV-04: PCAP import through the agent CLI
+
+- **Baseline:** SAD 7 describes the operator uploading a capture from the browser, using a short-lived transfer grant delivered directly to the agent.
+- **Implemented:** `pps-agent import <file>` on the monitoring host. The file is validated (extension and magic bytes), copied into a new completed session and analysed through the same pipeline as a live capture, as FR-06 requires.
+- **Reason:** The transfer-grant design depends on agent registration and TLS, which are Sprint 2 work.
+- **Impact:** FR-06 is met; the browser upload step of the user flow is not.
+- **Reference:** #9 (PR #39)
+
+### DEV-05: Zeek writes only the logs that have entries
+
+- **Baseline:** FR-07: "generating at minimum `conn.log`, `dns.log`, `http.log`, and `notice.log`."
+- **Implemented:** Zeek is run with its HTTP, DNS and notice analysers enabled for every session. Zeek itself only creates a log file when there is something to record, so a capture with no DNS traffic has no `dns.log`. Each session's `analysis.json` lists `missing_logs` instead of treating them as an error.
+- **Reason:** This is Zeek's standard behaviour; writing empty files would add no information.
+- **Impact:** FR-07 is interpreted as "these analysers always run". The integration tests check `conn.log`, `dns.log` and `http.log` against `http_dns.pcap`, and `notice.log` against `sql_injection.pcap`.
+- **Reference:** #13 (PR #38)
+
+### DEV-06: Zeek deployment
+
+- **Baseline:** SAD 6.1 lists Zeek as an installed dependency of `pps-analysis`. G-07 asks the team to pin tool versions.
+- **Implemented:** The runner uses a native `zeek` binary if one is installed, otherwise the official `zeek/zeek:9.0.0` Docker image, which runs with networking disabled and the capture mounted read-only. Logs are written as JSON, and checksum validation is disabled (`-C`).
+- **Reason:** Zeek has no native Windows build, and all team laptops run Windows. Docker gives everyone the same pinned version. JSON logs are simpler to parse. Disabling checksums avoids dropping traffic captured with NIC checksum offloading.
+- **Impact:** Analysis requires Docker Desktop (or WSL/Linux with Zeek) on the monitoring host. See [Zeek_Setup.md](Zeek_Setup.md).
+- **Reference:** #6 (PR #37)
+
+### DEV-07: Stock Zeek detectors and the demo alert
+
+- **Baseline:** SRS 4.2 plans custom Zeek scripts for ARP spoofing and rogue APs (FR-08). No other detections were specified.
+- **Implemented:** Every Zeek run also loads Zeek's bundled detectors for HTTP SQL injection and FTP/SSH brute forcing. Their notices become dashboard alerts. The Sprint 1 demo uses a synthetic SQL-injection capture (`tests/fixtures/sql_injection.pcap`).
+- **Reason:** The Sprint 1 demo needed a reliable alert before the custom scripts (#21, Sprint 2) existed. Zeek 9 no longer ships the port-scan detector originally considered.
+- **Impact:** Additional detections beyond the SRS. FR-08 remains planned for Sprint 2.
+- **Reference:** #13 (PR #38)
+
+### DEV-08: Timestamp clock source
+
+- **Baseline:** FR-04: timestamp frames "using a monotonic clock accurate to within 1 millisecond."
+- **Implemented:** Frame times use `time.perf_counter_ns()`, anchored to one UTC wall-clock reading taken when the session starts.
+- **Reason:** On Windows, Python's `time.monotonic()` only ticks about every 15.6 ms, so it cannot meet the 1 ms requirement. `perf_counter` is also monotonic and has sub-microsecond resolution on Windows and Linux. The recorder refuses to start if the clock is coarser than 1 ms.
+- **Impact:** FR-04 is met on all team platforms.
+- **Reference:** #11 (PR #41), bug #43 (PR #47)
+
+### DEV-09: CSRF protection
+
+- **Baseline:** SAD 8.2: login returns a session cookie and a CSRF token; state-changing requests carry the token.
+- **Implemented:** An `HttpOnly`, `SameSite=Strict` session cookie, with session tokens stored hashed. No separate CSRF token.
+- **Reason:** Strict same-site cookies are not sent on cross-site requests, which blocks the CSRF attacks the token was meant to stop when the dashboard and API share one origin, as they do here.
+- **Impact:** Protection depends on browser support for `SameSite`, and on the UI and API staying on one origin.
+- **Reference:** #8 (PR #49)
+
+### DEV-10: TLS and secure cookies
+
+- **Baseline:** SEC-REQ-02: all agent-to-dashboard and dashboard-to-browser traffic over TLS 1.2+, plain HTTP disabled by default.
+- **Implemented so far:** The central service binds to `127.0.0.1` by default (SEC-REQ-04) and serves plain HTTP. The session cookie is marked `Secure` only when `PPS_COOKIE_SECURE=true`.
+- **Plan:** TLS is Sprint 2 work (#19). Once it is in place, `Secure` cookies become the default.
+- **Reference:** #19
+
+### DEV-11: Real-Zeek integration tests are opt-in
+
+- **Baseline:** Test Plan 8.1 places Zeek log generation (TC-04) under integration testing.
+- **Implemented:** Unit tests replace Zeek with fakes and always run in CI. Integration tests that run real Zeek on the fixtures run only when `PPS_RUN_ZEEK_TESTS=1` is set, and were run locally against Zeek 9.0.0 for #6 and #13.
+- **Reason:** Running real Zeek in CI means downloading a ~1 GB image on every pull request.
+- **Impact:** CI does not catch a change that breaks against real Zeek. Anyone changing the analysis code should run them locally before merging.
+- **Reference:** #6, #13
+
+### DEV-12: Sprint planning changes
+
+- The Dry Run task #6 (Zeek setup) moved into Sprint 1 and was reassigned.
+- Sprint 1 and Sprint 2 issues were reassigned during sprint planning to balance workload: #6, #12, #13, #21, #22 (Sprint 1 planning) and #24, #26 (Sprint 2 planning).
+- #23 (traffic filters, Sprint 2) was completed during Sprint 1.
+- All nine Sprint 1 issues were completed, plus bug #43.
+
+## To be completed at the end of Sprint 2
+
+- Status of DEV-02, DEV-03, DEV-04 and DEV-10 after Sprint 2.
+- Stretch items not delivered, if any: #27 (Wi-Fi monitor mode, FR-01), #28 (BLE capture, FR-02), #29 (cross-interface correlation, FR-17).
+- Results of the NFR test runs (#31, #32) that did not meet their targets, with reasons.
