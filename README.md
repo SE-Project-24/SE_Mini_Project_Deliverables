@@ -45,6 +45,18 @@ pps-agent status       # agent information
 
 The central service binds to `127.0.0.1` by default. Set `PPS_MGMT_HOST` / `PPS_MGMT_PORT` to change the management address.
 
+## Registering an agent
+
+An Admin registers each monitoring agent and receives its API key **once** (FR-18). Store it safely: only a hash is kept on the server.
+
+```bash
+# after logging in to the dashboard as an Admin (cookie in cookies.txt)
+curl -b cookies.txt -X POST http://127.0.0.1:8000/api/v1/agents -H "Content-Type: application/json" -d '{"name": "laptop-akshat"}'
+# -> {"agent": {...}, "api_key": "pps_<key-id>.<secret>"}
+```
+
+Agents authenticate with `Authorization: Bearer <api-key>`. Unknown, malformed or revoked keys get `401`. Admins revoke an agent with `POST /api/v1/agents/{agent_id}/revoke`.
+
 ## Session recording
 
 Live adapters can use `SessionRecorder` for monotonic frame timestamps and one

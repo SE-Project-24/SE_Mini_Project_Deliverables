@@ -22,6 +22,7 @@ This document lists every place where the implementation differs from what the S
 | DEV-10 | Session cookie not marked `Secure` by default; TLS not yet enabled | SRS SEC-REQ-02 | Not yet implemented | Open, Sprint 2 (#19) |
 | DEV-11 | Real-Zeek integration tests are opt-in in CI | Test Plan 8.1 | Test approach | Accepted |
 | DEV-12 | Sprint 1 scope and ownership changes | Backlog plan | Planning | Recorded |
+| DEV-13 | Agent API key issued directly, without a separate enrollment secret | SAD 4.4 | Simplified | Accepted |
 
 ## Details
 
@@ -120,6 +121,14 @@ This document lists every place where the implementation differs from what the S
 - Sprint 1 and Sprint 2 issues were reassigned during sprint planning to balance workload: #6, #12, #13, #21, #22 (Sprint 1 planning) and #24, #26 (Sprint 2 planning).
 - #23 (traffic filters, Sprint 2) was completed during Sprint 1.
 - All nine Sprint 1 issues were completed, plus bug #43.
+
+### DEV-13: Agent registration without an enrollment step
+
+- **Baseline:** SAD 4.4: the Admin creates a pending agent and receives a one-use enrollment secret (10-minute expiry); the agent then enrolls over HTTPS and is issued its operational key. SAD 8.2 also lists key rotation.
+- **Implemented:** `POST /api/v1/agents` (Admin only) creates the agent and returns its operational API key once. As in the SAD, the key is `pps_<key-id>.<secret>` with a 256-bit secret, only a SHA-256 digest is stored, and agents send it as `Authorization: Bearer <key>`. Unknown, malformed and revoked keys are rejected with `401`. Admins can revoke an agent; rotation means revoking and registering again.
+- **Reason:** The enrollment exchange protects the key in transit between the Admin and the agent host. With one team operating every machine, the Admin copies the key to the agent directly; the extra exchange added complexity without a matching threat in this deployment.
+- **Impact:** FR-18 and SEC-REQ-06 are met. The key must be copied to the agent host securely, and is visible once in the Admin's browser or terminal.
+- **Reference:** #17
 
 ## To be completed at the end of Sprint 2
 
