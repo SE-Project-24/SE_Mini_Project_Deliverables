@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -24,6 +25,14 @@ jobs:
 
       - name: Test with coverage
         run: pytest --cov --cov-report=term-missing --cov-report=xml
+
+      - name: Enforce 70% coverage per component
+        run: |
+          python -m coverage report --include="src/pps_agent/*" --fail-under=70
+          python -m coverage report --include="src/pps_analysis/*" --fail-under=70
+          python -m coverage report --include="src/pps_capture/*" --fail-under=70
+          python -m coverage report --include="src/pps_central/*" --fail-under=70
+          python -m coverage report --include="src/pps_contracts/*" --fail-under=70
 
       - name: Upload coverage report
         if: always()
