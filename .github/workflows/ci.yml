@@ -17,13 +17,16 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install
+      - name: Install dependencies
         run: pip install -e ".[dev]"
+
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps chromium firefox msedge
 
       - name: Lint
         run: ruff check .
 
-      - name: Test with coverage
+      - name: Run tests with coverage
         run: pytest --cov --cov-report=term-missing --cov-report=xml
 
       - name: Enforce 70% coverage per component
