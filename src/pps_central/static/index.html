@@ -147,6 +147,12 @@
           start.disabled = item.status === "running";
           start.addEventListener("click", () => startCapture(item.name));
           actions.appendChild(start);
+          const wifi = document.createElement("button");
+          wifi.textContent = "Start Wi-Fi Monitor";
+          wifi.title = "Requires monitor-capable Wi-Fi; Windows monitor mode may disconnect Wi-Fi.";
+          wifi.disabled = item.status === "running";
+          wifi.addEventListener("click", () => startCapture(item.name, "wifi"));
+          actions.appendChild(wifi);
 
           const stop = document.createElement("button");
           stop.textContent = "Stop Capture";
@@ -220,12 +226,12 @@
       }
     }
 
-    async function startCapture(name) {
+    async function startCapture(name, mode = "ethernet") {
       showMessage(`Starting capture on ${name}...`);
       try {
         await api("/api/v1/captures", {
           method: "POST",
-          body: JSON.stringify({ interface: name })
+          body: JSON.stringify({ interface: name, mode })
         });
         showMessage(`Capture started on ${name}.`);
         await refresh();

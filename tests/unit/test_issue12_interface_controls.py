@@ -22,7 +22,7 @@ class FakeCaptureManager:
             for name in ("eth0", "wlan0")
         ]
 
-    def start(self, interface):
+    def start(self, interface, mode="ethernet"):
         if interface not in ("eth0", "wlan0"):
             raise ValueError(f"Unknown network interface: {interface}")
         if interface in self.active:
