@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
 from pps_capture import CapturePermissionError
+from pps_capture.ble import BLECaptureError, scan_ble
 from pps_central import __version__
 from pps_central.alerts import collect_alerts
 from pps_central.auth import COOKIE_NAME, AuthManager
@@ -130,6 +131,26 @@ def _get_capture_manager(request: Request) -> CaptureManager:
         manager = CaptureManager(_get_store(request))
         request.app.state.capture_manager = manager
     return manager
+
+
+class BLEScanRequest(BaseModel):
+    duration: float = 5
+
+
+@api.post("/ble/scans")
+async def ble_scan(request: Request, body: BLEScanRequest) -> dict:
+    _require_user(request)
+    if getattr(request.app.state, "ble_scanning", False):
+        raise HTTPException(status_code=409, detail="A BLE scan is already running")
+    request.app.state.ble_scanning = True
+    try:
+        return await scan_ble(request.app.state.results_root, body.duration)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except BLECaptureError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    finally:
+        request.app.state.ble_scanning = False
 
 
 @api.get("/interfaces")

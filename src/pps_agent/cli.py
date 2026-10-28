@@ -17,6 +17,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status", help="show agent and host information")
 
+    ble = sub.add_parser("ble", help="scan host Bluetooth advertisements")
+    ble.add_argument("--duration", type=float, default=5)
+    ble.add_argument("--results-root", type=Path, default=Path("results"))
+
     imp = sub.add_parser("import", help="analyse an existing .pcap/.pcapng file as a session")
     imp.add_argument("file", type=Path)
     imp.add_argument("--agent-id", default="local")

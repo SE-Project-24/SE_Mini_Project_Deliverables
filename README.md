@@ -65,3 +65,10 @@ ruff check .
 4. A repo owner reviews and merges. Merging closes the issue and moves the card to **Done**.
 
 Never push directly to `main`.
+
+### Bluetooth LE capture
+
+Use **Scan BLE (5 seconds)** in the dashboard or `pps-agent ble --duration 5`.
+Linux BlueZ and Windows Bluetooth are supported through Bleak. Advertisement
+and scan-response observations are saved separately from IP traffic; see
+[BLE setup and capture limits](docs/BLE_Capture.md).
