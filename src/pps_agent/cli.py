@@ -1,6 +1,8 @@
 """Command-line entry point for `pps-agent`."""
 
 import argparse
+import asyncio
+import json
 import platform
 import sys
 from pathlib import Path
@@ -45,6 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "ble":
+        from pps_capture.ble import BLECaptureError, scan_ble
+        try:
+            print(json.dumps(asyncio.run(scan_ble(args.results_root, args.duration)), indent=2))
+        except (BLECaptureError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args.command == "status":
         print(f"pps-agent {__version__} (schema {SCHEMA_VERSION}) on {platform.system()}")
         return 0
