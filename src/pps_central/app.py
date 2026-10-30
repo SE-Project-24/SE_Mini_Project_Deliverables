@@ -2,13 +2,15 @@
 
 import os
 import sqlite3
+import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
@@ -19,6 +21,7 @@ from pps_central.agents import AgentRegistry
 from pps_central.alerts import collect_alerts
 from pps_central.auth import COOKIE_NAME, AuthManager
 from pps_central.capture_manager import CaptureManager
+from pps_central.reports import ReportStore
 from pps_contracts import SCHEMA_VERSION
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -161,10 +164,22 @@ def register_agent(body: AgentCreateRequest, request: Request, response: Respons
     return {"agent": agent, "api_key": api_key}
 
 
+# An agent counts as online if it reported or sent a heartbeat this recently.
+ONLINE_SECONDS = 120
+
+
 @api.get("/agents")
 def list_agents(request: Request) -> list[dict]:
+    """Registered agents with online state and how much data each has reported (FR-19)."""
     _require_user(request)
-    return request.app.state.agent_registry.list_agents()
+    counts = request.app.state.report_store.counts()
+    agents = request.app.state.agent_registry.list_agents()
+    now = time.time()
+    for agent in agents:
+        agent.update(counts.get(agent["name"], {"sessions": 0, "alerts": 0}))
+        seen = agent["last_seen"]
+        agent["online"] = not agent["revoked"] and seen is not None and now - seen < ONLINE_SECONDS
+    return agents
 
 
 @api.post("/agents/{agent_id}/revoke")
@@ -173,6 +188,56 @@ def revoke_agent(agent_id: str, request: Request) -> dict:
     if not request.app.state.agent_registry.revoke(agent_id):
         raise HTTPException(status_code=404, detail="Agent not found")
     return {"agent_id": agent_id, "revoked": True}
+
+
+class ReportedSession(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=64)
+    interface: str = Field(max_length=128)
+    start_time: datetime
+    stop_time: datetime | None = None
+    status: str = Field(default="completed", max_length=32)
+    packet_count: int = Field(default=0, ge=0)
+    byte_count: int = Field(default=0, ge=0)
+
+
+class ReportedAlert(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(max_length=32)
+    kind: str = Field(max_length=128)
+    message: str = Field(default="", max_length=1000)
+    time: datetime
+    session_id: str = Field(min_length=1, max_length=64)
+    src: str | None = Field(default=None, max_length=64)
+    dst: str | None = Field(default=None, max_length=64)
+
+
+class AgentReport(BaseModel):
+    """Session metadata and alerts only; capture files never leave the agent (SAD 3.3 A-10)."""
+    model_config = ConfigDict(extra="forbid")
+    sessions: list[ReportedSession] = Field(default_factory=list, max_length=500)
+    alerts: list[ReportedAlert] = Field(default_factory=list, max_length=5000)
+
+
+def _utc_iso(value: datetime) -> str:
+    return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(UTC).isoformat()
+
+
+@api.post("/agent/reports")
+def agent_report(
+    body: AgentReport, request: Request, agent: Annotated[dict, Depends(_require_agent)]
+) -> dict:
+    """Store an agent's sessions and alerts under its registered name (FR-19, SEC-REQ-06)."""
+    request.app.state.agent_registry.touch(agent["agent_id"])
+    sessions = [
+        {**s.model_dump(), "start_time": _utc_iso(s.start_time),
+         "stop_time": _utc_iso(s.stop_time) if s.stop_time else None,
+         "artifacts_expired": False, "reported": True}
+        for s in body.sessions
+    ]
+    alerts = [{**a.model_dump(), "time": _utc_iso(a.time)} for a in body.alerts]
+    result = request.app.state.report_store.ingest(agent["name"], sessions, alerts)
+    return {"agent": agent["name"], **result}
 
 
 @api.post("/agent/heartbeat")
@@ -260,8 +325,10 @@ def list_sessions(
     _require_user(request)
     """List recent sessions, showing at least the last 50 sessions (SAD 8.2, FR-13)."""
     store = _get_store(request)
-    sessions = store.list_sessions(agent_id=agent_id, limit=limit, offset=offset)
-    return [s.to_dict() for s in sessions]
+    local = [s.to_dict() for s in store.list_sessions(agent_id=agent_id, limit=limit + offset)]
+    reported = request.app.state.report_store.list_sessions(agent_id, limit + offset)
+    merged = sorted(local + reported, key=lambda s: s["start_time"], reverse=True)
+    return merged[offset:offset + limit]
 
 
 @api.get("/sessions/{session_id}")
@@ -285,8 +352,10 @@ def list_alerts(
 ) -> list[dict]:
     _require_user(request)
     """Alerts from Zeek notices and anomaly flags, newest first, labelled by source and agent (FR-10)."""
-    alerts = collect_alerts(request.app.state.results_root, agent_id, session_id, source, limit)
-    return [a.to_dict() for a in alerts]
+    local = collect_alerts(request.app.state.results_root, agent_id, session_id, source, limit)
+    reported = request.app.state.report_store.list_alerts(agent_id, session_id, source, limit)
+    merged = sorted([a.to_dict() for a in local] + reported, key=lambda a: a["time"], reverse=True)
+    return merged[:limit]
 
 
 @api.get("/sessions/{session_id}/traffic")
@@ -351,6 +420,7 @@ def create_app(
 
     app.state.auth_manager = AuthManager(app.state.results_root / "auth.db")
     app.state.agent_registry = AgentRegistry(app.state.results_root / "agents.db")
+    app.state.report_store = ReportStore(app.state.results_root / "reports.db")
     admin_name = os.environ.get("PPS_BOOTSTRAP_ADMIN_USERNAME")
     admin_password = os.environ.get("PPS_BOOTSTRAP_ADMIN_PASSWORD")
     if admin_name and admin_password:

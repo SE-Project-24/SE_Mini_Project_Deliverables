@@ -3,12 +3,15 @@
 import argparse
 import asyncio
 import json
+import os
 import platform
 import sys
+import time
 from pathlib import Path
 
 from pps_agent import __version__
 from pps_agent.importer import InvalidCaptureFileError, import_pcap
+from pps_agent.reporter import ReportError, build_report, send_report
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
 from pps_contracts import SCHEMA_VERSION
 
@@ -43,7 +46,26 @@ def build_parser() -> argparse.ArgumentParser:
     sess_prune.add_argument("--keep", type=int, default=DEFAULT_RETENTION)
     sess_prune.add_argument("--results-root", type=Path, default=Path("results"))
 
+    rep = sub.add_parser("report", help="send sessions and alerts to the central service")
+    rep.add_argument("--server", default=os.environ.get("PPS_SERVER", "http://127.0.0.1:8000"))
+    rep.add_argument("--key", default=os.environ.get("PPS_AGENT_KEY"),
+                     help="agent API key (default: PPS_AGENT_KEY)")
+    rep.add_argument("--results-root", type=Path, default=Path("results"))
+    rep.add_argument("--interval", type=float, default=0,
+                     help="keep reporting every N seconds (default: report once)")
+
     return parser
+
+
+def report_once(args) -> int:
+    try:
+        result = send_report(args.server, args.key, build_report(args.results_root))
+    except ReportError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"reported {result['sessions']} session(s), {result['new_alerts']} new alert(s) "
+          f"as {result['agent']}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,6 +76,15 @@ def main(argv: list[str] | None = None) -> int:
         capability = monitor_capability(args.interface)
         print(capability["message"])
         return 0 if capability["ready"] else 1
+    if args.command == "report":
+        if not args.key:
+            print("error: no API key: pass --key or set PPS_AGENT_KEY", file=sys.stderr)
+            return 2
+        if args.interval <= 0:
+            return report_once(args)
+        while True:  # stop with Ctrl+C
+            report_once(args)
+            time.sleep(args.interval)
     if args.command == "ble":
         from pps_capture.ble import BLECaptureError, scan_ble
         try:

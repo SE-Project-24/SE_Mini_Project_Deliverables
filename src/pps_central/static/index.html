@@ -67,6 +67,18 @@
     <tbody id="ble-body"><tr><td colspan="4">Start a scan to find nearby devices.</td></tr></tbody>
   </table></div>
 
+  <h2>Agents</h2>
+  <p>
+    <label for="agent-filter">Show alerts and sessions from</label>
+    <select id="agent-filter"><option value="">All agents</option></select>
+  </p>
+  <div class="table-wrap">
+    <table id="agents-table">
+      <thead><tr><th>Agent</th><th>Status</th><th>Last seen</th><th>Sessions</th><th>Alerts</th></tr></thead>
+      <tbody id="agents-body"><tr><td colspan="5">Loading agents...</td></tr></tbody>
+    </table>
+  </div>
+
   <h2>Alerts</h2>
   <div class="table-wrap">
     <table id="alerts-table">
@@ -175,10 +187,52 @@
       }
     }
 
+    // FR-19: drill into one agent, or see every agent together.
+    function agentQuery() {
+      const agent = $("agent-filter").value;
+      return agent ? `&agent_id=${encodeURIComponent(agent)}` : "";
+    }
+
+    function updateAgentFilter(agents) {
+      const filter = $("agent-filter");
+      const names = agents.map(agent => agent.name);
+      const current = [...filter.options].slice(1).map(option => option.value);
+      if (names.join("|") === current.join("|")) return;  // keep an open dropdown stable
+      const selected = filter.value;
+      filter.replaceChildren(new Option("All agents", ""), ...names.map(n => new Option(n, n)));
+      filter.value = names.includes(selected) ? selected : "";
+    }
+
+    async function loadAgents() {
+      const body = $("agents-body");
+      try {
+        const agents = await api("/api/v1/agents");
+        updateAgentFilter(agents);
+        body.replaceChildren();
+
+        if (!agents.length) {
+          showTableMessage(body, 5, "No agents registered yet.");
+          return;
+        }
+
+        for (const agent of agents) {
+          const row = body.insertRow();
+          const state = agent.revoked ? "revoked" : agent.online ? "online" : "offline";
+          addCell(row, agent.name);
+          addCell(row, state).className = state === "online" ? "running" : "stopped";
+          addCell(row, agent.last_seen ? new Date(agent.last_seen * 1000).toLocaleString() : "never");
+          addCell(row, agent.sessions);
+          addCell(row, agent.alerts);
+        }
+      } catch (error) {
+        showTableMessage(body, 5, `Could not load agents: ${error.message}`, true);
+      }
+    }
+
     async function loadAlerts() {
       const body = $("alerts-body");
       try {
-        const alerts = await api("/api/v1/alerts?limit=200");
+        const alerts = await api(`/api/v1/alerts?limit=200${agentQuery()}`);
         body.replaceChildren();
 
         if (!alerts.length) {
@@ -213,7 +267,7 @@
     async function loadSessions() {
       const body = $("sessions-body");
       try {
-        const sessions = await api("/api/v1/sessions?limit=50");
+        const sessions = await api(`/api/v1/sessions?limit=50${agentQuery()}`);
         body.replaceChildren();
 
         if (!sessions.length) {
@@ -226,7 +280,7 @@
           [
             session.id, session.agent_id, session.interface,
             session.start_time, session.status,
-            session.artifacts_expired ? "expired" : "available"
+            session.reported ? "on agent" : session.artifacts_expired ? "expired" : "available"
           ].forEach(value => addCell(row, value));
         }
       } catch (error) {
@@ -286,7 +340,7 @@
 
     async function refresh() {
       await Promise.all([
-        loadHealth(), loadInterfaces(), loadAlerts(), loadSessions()
+        loadHealth(), loadInterfaces(), loadAgents(), loadAlerts(), loadSessions()
       ]);
       $("updated").textContent = new Date().toLocaleTimeString();
     }
@@ -348,6 +402,7 @@
     }
 
     $("refresh").addEventListener("click", refreshDashboard);
+    $("agent-filter").addEventListener("change", () => Promise.all([loadAlerts(), loadSessions()]));
 
     (async () => {
       try {

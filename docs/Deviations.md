@@ -11,7 +11,7 @@ This document lists every place where the implementation differs from what the S
 | ID | Area | Baseline | Type | Status |
 |---|---|---|---|---|
 | DEV-01 | Packaging | SAD 6.1 | Simplified | Accepted |
-| DEV-02 | Central reads agent data directly | SAD 3.3, 3.4, D-01/D-02, A-10 | Interim shortcut | Open, Sprint 2 (#18, #19) |
+| DEV-02 | Central reads agent data directly | SAD 3.3, 3.4, D-01/D-02, A-10 | Interim shortcut | Partly resolved (#18) |
 | DEV-03 | Capture controlled in-process by the central service | SAD 3.3 C-04, A-01; SAD 7 command flow | Interim shortcut | Open, Sprint 2 (#17, #18) |
 | DEV-04 | PCAP import through the agent CLI, not a browser upload | SAD 7 import flow, SRS 4.1.2 | Reduced scope | Open |
 | DEV-05 | Zeek only writes logs that have entries | SRS FR-07 | Clarification | Accepted |
@@ -40,7 +40,7 @@ This document lists every place where the implementation differs from what the S
 - **Implemented:** For the single-host Sprint 1 setup, the central service reads the agent's `results/` directory directly: `sessions.db` for session metadata and each session's `analysis.json` for alerts. The location is configurable with `PPS_RESULTS_ROOT`.
 - **Reason:** It delivered a working end-to-end flow (import, Zeek analysis, alerts on the dashboard) in Sprint 1, before agent registration and reporting existed.
 - **Impact:** Works only when the agent and central service run on the same machine. Multi-agent monitoring (FR-19) requires the reporting path.
-- **Plan:** Replace with authenticated agent reporting in Sprint 2 (#17, #18). If not completed, this remains a documented limitation.
+- **Update (#18):** Remote agents now report sessions and alerts over the authenticated `POST /api/v1/agent/reports` endpoint, stored centrally per agent (`reports.db`) and shown in one view with a per-agent filter. Reports are sent by `pps-agent report` (one-off or `--interval`) rather than a durable outbox with acknowledgements and retries (SAD A-10). The central service still also reads the results directory of an agent running on the same machine, so a local agent does not need to report to itself.
 - **Reference:** #14 (PR #42), #15 (PR #44)
 
 ### DEV-03: Live capture controlled in-process by the central service

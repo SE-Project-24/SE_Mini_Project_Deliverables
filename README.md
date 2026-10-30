@@ -57,6 +57,18 @@ curl -b cookies.txt -X POST http://127.0.0.1:8000/api/v1/agents -H "Content-Type
 
 Agents authenticate with `Authorization: Bearer <api-key>`. Unknown, malformed or revoked keys get `401`. Admins revoke an agent with `POST /api/v1/agents/{agent_id}/revoke`.
 
+## Monitoring several machines
+
+Each monitoring machine runs the agent and reports to one central dashboard (FR-19). Only session metadata and alerts are sent; capture files stay on the agent.
+
+```bash
+# on each agent, after importing or capturing sessions
+pps-agent report --server http://<central-host>:8000 --key pps_<key-id>.<secret>
+# or set PPS_SERVER / PPS_AGENT_KEY, and add --interval 30 to keep reporting
+```
+
+The dashboard's **Agents** table shows each agent as online, offline or revoked, with its session and alert counts. Use the agent filter to see one agent's alerts and sessions, or all agents together. The central service labels data with the agent name from the API key, so an agent cannot report as another agent.
+
 ## Session recording
 
 Live adapters can use `SessionRecorder` for monotonic frame timestamps and one
