@@ -58,3 +58,16 @@ jobs:
           PPS_RUN_ZEEK_TESTS: "1"
           PPS_ZEEK_MODE: docker
         run: pytest tests/integration/test_zeek_fixtures.py -v
+
+  wifi-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Verify Windows Wi-Fi logic and PCAPNG recording
+        run: pytest tests/unit/test_wifi_capture.py -v

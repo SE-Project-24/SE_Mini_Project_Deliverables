@@ -134,3 +134,29 @@ def test_permission_error_on_start_cleans_up_and_propagates(manager_setup):
 
     assert manager.interfaces()[0]["status"] == "stopped"
     assert store.saved == []
+
+
+def test_wifi_mode_records_radiotap_and_stops_correct_adapter(manager_setup, monkeypatch):
+    from scapy.all import Dot11, PcapNgReader, RadioTap
+
+    from pps_agent.recorder import SessionRecorder
+
+    manager, _ = manager_setup
+    monkeypatch.setattr(cm, "SessionRecorder", SessionRecorder)
+    manager._wifi_adapter = FakeAdapter(manager._record_frame)
+    session = manager.start("wlan0", "wifi")
+    packet = RadioTap()/Dot11(type=0, subtype=8)
+    manager._wifi_adapter.sink(UUID(session["id"]), bytes(packet), len(packet))
+    stopped = manager.stop(session["id"])
+    with PcapNgReader(stopped["file_path"]) as capture:
+        recorded = list(capture)
+    assert len(recorded) == 1
+    assert recorded[0].haslayer(RadioTap)
+    assert not manager._wifi_adapter.active
+    assert not manager._adapter.active
+
+
+def test_invalid_capture_mode_is_rejected(manager_setup):
+    manager, _ = manager_setup
+    with pytest.raises(ValueError, match="mode"):
+        manager.start("wlan0", "invalid")

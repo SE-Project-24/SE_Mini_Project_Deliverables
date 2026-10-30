@@ -77,3 +77,11 @@ ruff check .
 4. A repo owner reviews and merges. Merging closes the issue and moves the card to **Done**.
 
 Never push directly to `main`.
+
+### Wi-Fi monitor capture
+
+Use **Start Wi-Fi Monitor** in the dashboard, or send `mode: "wifi"` when starting
+an API capture. Inspect an adapter with `pps-agent wifi INTERFACE`.
+Linux uses an operator-configured monitor interface; Windows uses Npcap with raw
+802.11 support and a compatible driver. See [Wi-Fi capture setup](docs/WiFi_Capture.md)
+for privileges, hardware limits, and platform-specific instructions.

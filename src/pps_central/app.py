@@ -184,6 +184,7 @@ def agent_heartbeat(request: Request) -> dict:
 
 class CaptureRequest(BaseModel):
     interface: str
+    mode: str = "ethernet"
 
 
 def _get_capture_manager(request: Request) -> CaptureManager:
@@ -207,7 +208,7 @@ def list_interfaces(request: Request) -> list[dict]:
 def start_capture(request: Request, body: CaptureRequest) -> dict:
     _require_user(request)
     try:
-        return _get_capture_manager(request).start(body.interface)
+        return _get_capture_manager(request).start(body.interface, body.mode)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except CapturePermissionError as exc:

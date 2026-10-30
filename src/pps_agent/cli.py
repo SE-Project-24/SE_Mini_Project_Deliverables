@@ -17,6 +17,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status", help="show agent and host information")
 
+    wifi = sub.add_parser("wifi", help="inspect Wi-Fi monitor-mode support")
+    wifi.add_argument("interface")
+
     imp = sub.add_parser("import", help="analyse an existing .pcap/.pcapng file as a session")
     imp.add_argument("file", type=Path)
     imp.add_argument("--agent-id", default="local")
@@ -41,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "wifi":
+        from pps_capture.wifi import monitor_capability
+        capability = monitor_capability(args.interface)
+        print(capability["message"])
+        return 0 if capability["ready"] else 1
     if args.command == "status":
         print(f"pps-agent {__version__} (schema {SCHEMA_VERSION}) on {platform.system()}")
         return 0
