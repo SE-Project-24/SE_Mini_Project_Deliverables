@@ -2,7 +2,7 @@
 
 **Project:** Pocket Packet Sniffer (PPS)
 **Baseline documents:** [SRS](SRS.md) v1.2, [Software Architecture and Design Specification](Software_Architecture_and_Design_Specification.md) v1.1, [Test Plan](Test_Plan.md) PPS-TP-01
-**Status:** Draft after Sprint 1 (updated 26 Oct 2026). To be finalised at the end of Sprint 2.
+**Status:** Final at the Sprint 2 freeze (30 Oct 2026).
 
 This document lists every place where the implementation differs from what the SRS, SAD or Test Plan specified, with the reason for the change and its effect. Each entry links to the GitHub issue or pull request where the change was made.
 
@@ -12,7 +12,7 @@ This document lists every place where the implementation differs from what the S
 |---|---|---|---|---|
 | DEV-01 | Packaging | SAD 6.1 | Simplified | Accepted |
 | DEV-02 | Central reads agent data directly | SAD 3.3, 3.4, D-01/D-02, A-10 | Interim shortcut | Partly resolved (#18) |
-| DEV-03 | Capture controlled in-process by the central service | SAD 3.3 C-04, A-01; SAD 7 command flow | Interim shortcut | Open, Sprint 2 (#17, #18) |
+| DEV-03 | Capture controlled in-process by the central service | SAD 3.3 C-04, A-01; SAD 7 command flow | Interim shortcut | Open (limitation) |
 | DEV-04 | PCAP import through the agent CLI, not a browser upload | SAD 7 import flow, SRS 4.1.2 | Reduced scope | Open |
 | DEV-05 | Zeek only writes logs that have entries | SRS FR-07 | Clarification | Accepted |
 | DEV-06 | Zeek deployment via Docker or native install, pinned to 9.0.0 | SAD A-06, G-07 | Implementation choice | Accepted |
@@ -20,9 +20,10 @@ This document lists every place where the implementation differs from what the S
 | DEV-08 | Timestamps use `perf_counter` instead of `monotonic` | SRS FR-04 | Implementation choice | Accepted |
 | DEV-09 | No CSRF token; strict same-site cookie instead | SAD 8.2 | Simplified | Accepted for single-origin deployment |
 | DEV-10 | TLS uses a self-signed certificate by default | SRS SEC-REQ-02 | Implementation choice | Resolved (#19) |
-| DEV-11 | Real-Zeek integration tests are opt-in in CI | Test Plan 8.1 | Test approach | Accepted |
+| DEV-11 | Real-Zeek integration tests run in a separate CI job | Test Plan 8.1 | Test approach | Resolved (#21) |
 | DEV-12 | Sprint 1 scope and ownership changes | Backlog plan | Planning | Recorded |
 | DEV-13 | Agent API key issued directly, without a separate enrollment secret | SAD 4.4 | Simplified | Accepted |
+| DEV-14 | Requirements not delivered by the Sprint 2 freeze | SRS 4, 5 | Not delivered | Recorded |
 
 ## Details
 
@@ -113,7 +114,8 @@ This document lists every place where the implementation differs from what the S
 - **Implemented:** Unit tests replace Zeek with fakes and always run in CI. Integration tests that run real Zeek on the fixtures run only when `PPS_RUN_ZEEK_TESTS=1` is set, and were run locally against Zeek 9.0.0 for #6 and #13.
 - **Reason:** Running real Zeek in CI means downloading a ~1 GB image on every pull request.
 - **Impact:** CI does not catch a change that breaks against real Zeek. Anyone changing the analysis code should run them locally before merging.
-- **Reference:** #6, #13
+- **Update (#21):** CI now has a `zeek-detections` job that pulls the pinned `zeek/zeek:9.0.0` image and runs the real-Zeek integration tests on every pull request. Locally they remain opt-in.
+- **Reference:** #6, #13, #21
 
 ### DEV-12: Sprint planning changes
 
@@ -130,8 +132,20 @@ This document lists every place where the implementation differs from what the S
 - **Impact:** FR-18 and SEC-REQ-06 are met. The key must be copied to the agent host securely, and is visible once in the Admin's browser or terminal.
 - **Reference:** #17
 
-## To be completed at the end of Sprint 2
+### DEV-14: Requirements not delivered by the Sprint 2 freeze
 
-- Status of DEV-02, DEV-03 and DEV-04 after Sprint 2.
-- Stretch items not delivered, if any: #27 (Wi-Fi monitor mode, FR-01), #28 (BLE capture, FR-02), #29 (cross-interface correlation, FR-17).
-- Results of the NFR test runs (#31, #32) that did not meet their targets, with reasons.
+Delivered in Sprint 2 beyond the original plan: Wi-Fi monitor capture (FR-01, #27), BLE capture (FR-02, #28) and probable cross-interface correlation (FR-17, #29), which had been marked as stretch items.
+
+Not delivered by the freeze on 30 Oct 2026:
+
+| Requirement | Issue | Reason / effect |
+|---|---|---|
+| SEC-REQ-01: captures and Zeek logs encrypted at rest (AES-256) | #20 | Encrypting artifacts needs decryption in front of every Zeek run and every reader of capture files; the change was too wide to make safely in the final sprint. Captures and logs are stored unencrypted in the agent's results directory, protected only by file-system permissions. |
+| FR-09: statistical anomaly detector | #22 | Not implemented. The alert model and dashboard already support a separate `anomaly` source, so it can be added without UI changes. |
+| FR-15: export a session as one archive | #24 | Not implemented. |
+| SEC-REQ-05: audit log | #25 | Not implemented. |
+| FR-16: device inventory with OUI lookup | #26 | Not implemented as a separate inventory view. Vendor (OUI) lookup exists as part of cross-interface correlation (#29). |
+| NFR-01/02/05/06/07: performance, reliability, resource and scalability runs | #31 | Test runs not carried out, so these NFRs are unverified. |
+| NFR-03/08: usability study and cross-browser checks | #32 | Browser checks were started (PR #59) but not completed; the usability study with three first-time users was not run. |
+
+The remaining open deviations are DEV-02 (partly resolved), DEV-03 and DEV-04, explained above.
