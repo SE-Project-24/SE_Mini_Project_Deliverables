@@ -85,3 +85,10 @@ an API capture. Inspect an adapter with `pps-agent wifi INTERFACE`.
 Linux uses an operator-configured monitor interface; Windows uses Npcap with raw
 802.11 support and a compatible driver. See [Wi-Fi capture setup](docs/WiFi_Capture.md)
 for privileges, hardware limits, and platform-specific instructions.
+
+### Bluetooth LE capture
+
+Use **Scan BLE (5 seconds)** in the dashboard or `pps-agent ble --duration 5`.
+Linux BlueZ and Windows Bluetooth are supported through Bleak. Advertisement
+and scan-response observations are saved separately from IP traffic; see
+[BLE setup and capture limits](docs/BLE_Capture.md).
