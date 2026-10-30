@@ -5,6 +5,7 @@ The central service identifies the agent from its API key, not from the report.
 """
 
 import json
+import ssl
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -43,7 +44,11 @@ def build_report(results_root: Path) -> dict:
     return report
 
 
-def send_report(server: str, api_key: str, report: dict, timeout: float = 10) -> dict:
+def send_report(
+    server: str, api_key: str, report: dict, timeout: float = 10, cafile: str | None = None
+) -> dict:
+    """POST the report. `cafile` trusts a specific certificate, e.g. central's self-signed one."""
+    context = ssl.create_default_context(cafile=cafile) if server.startswith("https") else None
     request = urllib.request.Request(
         server.rstrip("/") + "/api/v1/agent/reports",
         data=json.dumps(report).encode(),
@@ -51,10 +56,13 @@ def send_report(server: str, api_key: str, report: dict, timeout: float = 10) ->
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
             return json.loads(response.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")[:300]
         raise ReportError(f"central service returned {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
-        raise ReportError(f"cannot reach central service at {server}: {exc.reason}") from exc
+        hint = ""
+        if isinstance(exc.reason, ssl.SSLCertVerificationError):
+            hint = " (self-signed certificate? pass --cafile results/tls/cert.pem from central)"
+        raise ReportError(f"cannot reach central service at {server}: {exc.reason}{hint}") from exc

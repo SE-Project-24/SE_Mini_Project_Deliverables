@@ -180,7 +180,7 @@ def test_send_report_posts_with_bearer_key(monkeypatch):
         def __exit__(self, *exc):
             return False
 
-    def fake_urlopen(request, timeout):
+    def fake_urlopen(request, timeout, context=None):
         seen.update(url=request.full_url, auth=request.get_header("Authorization"),
                     body=json.loads(request.data))
         return Reply(b'{"agent": "laptop-a", "sessions": 0, "new_alerts": 0}')
@@ -196,7 +196,7 @@ def test_send_report_posts_with_bearer_key(monkeypatch):
     urllib.error.URLError("connection refused"),
 ])
 def test_send_report_errors_are_reported_clearly(monkeypatch, error):
-    def fail(request, timeout):
+    def fail(request, timeout, context=None):
         raise error
 
     monkeypatch.setattr(reporter.urllib.request, "urlopen", fail)
@@ -212,13 +212,13 @@ def test_cli_report_requires_a_key(monkeypatch, capsys):
 
 def test_cli_report_once(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, "send_report",
-                        lambda server, key, rep: {"agent": "laptop-a", "sessions": 1, "new_alerts": 2})
+                        lambda server, key, rep, **kw: {"agent": "laptop-a", "sessions": 1, "new_alerts": 2})
     assert cli.main(["report", "--key", "pps_k.s", "--results-root", str(tmp_path)]) == 0
     assert "reported 1 session(s), 2 new alert(s) as laptop-a" in capsys.readouterr().out
 
 
 def test_cli_report_failure(monkeypatch, tmp_path, capsys):
-    def fail(server, key, rep):
+    def fail(server, key, rep, **kw):
         raise ReportError("cannot reach central service")
 
     monkeypatch.setattr(cli, "send_report", fail)
