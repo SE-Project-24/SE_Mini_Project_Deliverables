@@ -19,7 +19,7 @@ This document lists every place where the implementation differs from what the S
 | DEV-07 | Stock Zeek detectors added; demo alert uses SQL-injection detection | SRS 4.2 | Addition | Accepted |
 | DEV-08 | Timestamps use `perf_counter` instead of `monotonic` | SRS FR-04 | Implementation choice | Accepted |
 | DEV-09 | No CSRF token; strict same-site cookie instead | SAD 8.2 | Simplified | Accepted for single-origin deployment |
-| DEV-10 | Session cookie not marked `Secure` by default; TLS not yet enabled | SRS SEC-REQ-02 | Not yet implemented | Open, Sprint 2 (#19) |
+| DEV-10 | TLS uses a self-signed certificate by default | SRS SEC-REQ-02 | Implementation choice | Resolved (#19) |
 | DEV-11 | Real-Zeek integration tests are opt-in in CI | Test Plan 8.1 | Test approach | Accepted |
 | DEV-12 | Sprint 1 scope and ownership changes | Backlog plan | Planning | Recorded |
 | DEV-13 | Agent API key issued directly, without a separate enrollment secret | SAD 4.4 | Simplified | Accepted |
@@ -100,11 +100,11 @@ This document lists every place where the implementation differs from what the S
 - **Impact:** Protection depends on browser support for `SameSite`, and on the UI and API staying on one origin.
 - **Reference:** #8 (PR #49)
 
-### DEV-10: TLS and secure cookies
+### DEV-10: TLS with a self-signed certificate
 
 - **Baseline:** SEC-REQ-02: all agent-to-dashboard and dashboard-to-browser traffic over TLS 1.2+, plain HTTP disabled by default.
-- **Implemented so far:** The central service binds to `127.0.0.1` by default (SEC-REQ-04) and serves plain HTTP. The session cookie is marked `Secure` only when `PPS_COOKIE_SECURE=true`.
-- **Plan:** TLS is Sprint 2 work (#19). Once it is in place, `Secure` cookies become the default.
+- **Implemented:** `pps-central` serves HTTPS by default with a minimum of TLS 1.2 and binds to `127.0.0.1` unless `PPS_MGMT_HOST` says otherwise (SEC-REQ-04). Plain HTTP needs an explicit `PPS_ALLOW_HTTP=1` and prints a warning. The session cookie is `Secure` on HTTPS. Agents verify the server certificate; `pps-agent report --cafile` trusts a specific one.
+- **Deviation:** Without a configured certificate (`PPS_TLS_CERT` / `PPS_TLS_KEY`), the service creates a self-signed certificate, so browsers warn on first visit and each agent must be given `cert.pem`. A certificate from a trusted authority avoids both.
 - **Reference:** #19
 
 ### DEV-11: Real-Zeek integration tests are opt-in
@@ -132,6 +132,6 @@ This document lists every place where the implementation differs from what the S
 
 ## To be completed at the end of Sprint 2
 
-- Status of DEV-02, DEV-03, DEV-04 and DEV-10 after Sprint 2.
+- Status of DEV-02, DEV-03 and DEV-04 after Sprint 2.
 - Stretch items not delivered, if any: #27 (Wi-Fi monitor mode, FR-01), #28 (BLE capture, FR-02), #29 (cross-interface correlation, FR-17).
 - Results of the NFR test runs (#31, #32) that did not meet their targets, with reasons.

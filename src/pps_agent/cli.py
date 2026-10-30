@@ -47,7 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
     sess_prune.add_argument("--results-root", type=Path, default=Path("results"))
 
     rep = sub.add_parser("report", help="send sessions and alerts to the central service")
-    rep.add_argument("--server", default=os.environ.get("PPS_SERVER", "http://127.0.0.1:8000"))
+    rep.add_argument("--server", default=os.environ.get("PPS_SERVER", "https://127.0.0.1:8000"))
+    rep.add_argument("--cafile", default=os.environ.get("PPS_CA_FILE"),
+                     help="certificate to trust for the server (default: PPS_CA_FILE)")
     rep.add_argument("--key", default=os.environ.get("PPS_AGENT_KEY"),
                      help="agent API key (default: PPS_AGENT_KEY)")
     rep.add_argument("--results-root", type=Path, default=Path("results"))
@@ -59,7 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def report_once(args) -> int:
     try:
-        result = send_report(args.server, args.key, build_report(args.results_root))
+        result = send_report(args.server, args.key, build_report(args.results_root),
+                             cafile=args.cafile)
     except ReportError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

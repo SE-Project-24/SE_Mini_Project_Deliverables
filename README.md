@@ -39,11 +39,13 @@ python -m pps_analysis.zeek_runner tests/fixtures/http_dns.pcap
 ## Run
 
 ```bash
-pps-central            # dashboard at http://127.0.0.1:8000, health at /api/v1/health
+pps-central            # dashboard at https://127.0.0.1:8000, health at /api/v1/health
 pps-agent status       # agent information
 ```
 
 The central service binds to `127.0.0.1` by default. Set `PPS_MGMT_HOST` / `PPS_MGMT_PORT` to change the management address.
+
+**HTTPS is on by default** (SEC-REQ-02, TLS 1.2 or newer). On first start, `pps-central` creates a self-signed certificate in `results/tls/` (`cert.pem`, `key.pem`), so browsers show a warning you have to accept once. To use your own certificate, set `PPS_TLS_CERT` and `PPS_TLS_KEY`. Plain HTTP is only for local development: `PPS_ALLOW_HTTP=1 pps-central`.
 
 ## Registering an agent
 
@@ -63,8 +65,9 @@ Each monitoring machine runs the agent and reports to one central dashboard (FR-
 
 ```bash
 # on each agent, after importing or capturing sessions
-pps-agent report --server http://<central-host>:8000 --key pps_<key-id>.<secret>
-# or set PPS_SERVER / PPS_AGENT_KEY, and add --interval 30 to keep reporting
+pps-agent report --server https://<central-host>:8000 --key pps_<key-id>.<secret> --cafile cert.pem
+# or set PPS_SERVER / PPS_AGENT_KEY / PPS_CA_FILE, and add --interval 30 to keep reporting
+# cert.pem is central's results/tls/cert.pem, copied to the agent so it can verify the server
 ```
 
 The dashboard's **Agents** table shows each agent as online, offline or revoked, with its session and alert counts. Use the agent filter to see one agent's alerts and sessions, or all agents together. The central service labels data with the agent name from the API key, so an agent cannot report as another agent.
