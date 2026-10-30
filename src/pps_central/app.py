@@ -13,6 +13,11 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
+from pps_analysis.correlation import (
+    ble_observations,
+    correlate,
+    session_observations,
+)
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
 from pps_capture import CapturePermissionError
 from pps_capture.ble import BLECaptureError, scan_ble
@@ -279,6 +284,17 @@ async def ble_scan(request: Request, body: BLEScanRequest) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         request.app.state.ble_scanning = False
+
+
+@api.get("/correlations")
+def list_correlations(request: Request, agent_id: str | None = None) -> list[dict]:
+    """Probable cross-interface device matches, labelled "probable" (FR-17, SAD A-08)."""
+    _require_user(request)
+    sessions = _get_store(request).list_sessions(agent_id=agent_id, limit=500)
+    observations = session_observations(sessions)
+    if agent_id in (None, "local"):
+        observations += ble_observations(request.app.state.results_root, "local")
+    return correlate(observations)
 
 
 @api.get("/interfaces")

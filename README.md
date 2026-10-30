@@ -104,3 +104,14 @@ Use **Scan BLE (5 seconds)** in the dashboard or `pps-agent ble --duration 5`.
 Linux BlueZ and Windows Bluetooth are supported through Bleak. Advertisement
 and scan-response observations are saved separately from IP traffic; see
 [BLE setup and capture limits](docs/BLE_Capture.md).
+
+### Probable cross-interface correlation
+
+`GET /api/v1/correlations` suggests when one device appears on several
+interfaces (for example Ethernet or Wi-Fi plus BLE). A pair is reported only when
+both addresses resolve to the same recognised vendor (Scapy's bundled OUI
+database) and their first/last-seen intervals overlap on the same agent. Every
+match is labelled `probable` and lists its evidence; the original observations
+are never merged. Randomised, multicast and BLE addresses not reported as
+`public` have no vendor and never match. Cross-agent matches are not produced
+until agent clock alignment is defined (SAD OI-03).

@@ -36,8 +36,11 @@ async def scan_ble(results_root: Path, duration: float = 5, scanner_factory=None
     with (directory / "observations.jsonl").open("w", encoding="utf-8") as output:
         def observed(device, advertisement):
             nonlocal count
+            # BlueZ reports "public"/"random"; other backends omit it, so it stays unknown.
+            props = (getattr(device, "details", None) or {}).get("props") or {}
             record = {
                 "schema_version": 1, "protocol": "BLE", "address": device.address,
+                "address_type": props.get("AddressType"),
                 "time": datetime.now(UTC).isoformat(), "local_name": advertisement.local_name,
                 "rssi": advertisement.rssi, "tx_power": advertisement.tx_power,
                 "manufacturer_data": {str(k): bytes(v).hex() for k, v in advertisement.manufacturer_data.items()},
