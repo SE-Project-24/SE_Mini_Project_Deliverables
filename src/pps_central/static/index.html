@@ -59,6 +59,14 @@
     </table>
   </div>
 
+  <h2>Nearby Bluetooth LE Devices</h2>
+  <button id="ble-scan" type="button">Scan BLE (5 seconds)</button>
+  <p id="ble-status" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>BLE address</th><th>Name</th><th>RSSI (dBm)</th><th>Last seen (UTC)</th></tr></thead>
+    <tbody id="ble-body"><tr><td colspan="4">Start a scan to find nearby devices.</td></tr></tbody>
+  </table></div>
+
   <h2>Agents</h2>
   <p>
     <label for="agent-filter">Show alerts and sessions from</label>
@@ -279,6 +287,25 @@
         showTableMessage(body, 6, `Could not load sessions: ${error.message}`, true);
       }
     }
+
+    $("ble-scan").addEventListener("click", async () => {
+      $("ble-scan").disabled = true;
+      $("ble-status").textContent = "Scanning Bluetooth advertisements...";
+      try {
+        const scan = await api("/api/v1/ble/scans", {method: "POST", body: JSON.stringify({duration: 5})});
+        $("ble-body").replaceChildren();
+        for (const device of scan.devices) {
+          const row = $("ble-body").insertRow();
+          for (const value of [device.address, device.local_name || "Unknown", device.rssi, device.time]) addCell(row, value);
+        }
+        if (!scan.devices.length) showTableMessage($("ble-body"), 4, "No BLE advertisements received.");
+        $("ble-status").textContent = `${scan.devices.length} device(s), ${scan.observation_count} observation(s).`;
+      } catch (error) {
+        $("ble-status").textContent = error.message;
+      } finally {
+        $("ble-scan").disabled = false;
+      }
+    });
 
     async function startCapture(name, mode = "ethernet") {
       showMessage(`Starting capture on ${name}...`);
