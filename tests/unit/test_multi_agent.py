@@ -95,6 +95,21 @@ def test_resending_a_report_does_not_duplicate_data(app, admin):
     assert len(admin.get("/api/v1/sessions").json()) == 1
 
 
+def test_same_alert_from_different_sources_is_kept(app, admin):
+    key = register(admin, "laptop-a")
+    zeek = alert("s1", "Suspicious", 9)
+    anomaly = {**zeek, "source": "anomaly"}
+    assert report(app, key, alerts=[zeek, anomaly]).json()["new_alerts"] == 2
+    assert {a["source"] for a in admin.get("/api/v1/alerts").json()} == {"zeek", "anomaly"}
+    assert [a["source"] for a in admin.get("/api/v1/alerts", params={"source": "anomaly"}).json()]         == ["anomaly"]
+
+
+def test_reported_sessions_are_marked_as_remote(app, admin):
+    report(app, register(admin, "laptop-a"), [session("s1", 9)])
+    [s] = admin.get("/api/v1/sessions").json()
+    assert s["reported"] is True and "file_path" not in s
+
+
 def test_agent_cannot_claim_another_identity(app, admin):
     key = register(admin, "laptop-a")
     claimed = {**alert("s1", "A", 9), "agent_id": "laptop-b"}
@@ -215,3 +230,4 @@ def test_dashboard_has_agents_table_and_filter():
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert 'id="agents-table"' in html and 'id="agent-filter"' in html
     assert "/api/v1/agents" in html and "agentQuery()" in html
+    assert 'session.reported ? "on agent"' in html  # remote captures are not offered as available

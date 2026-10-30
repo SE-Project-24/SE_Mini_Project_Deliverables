@@ -280,7 +280,7 @@
           [
             session.id, session.agent_id, session.interface,
             session.start_time, session.status,
-            session.artifacts_expired ? "expired" : "available"
+            session.reported ? "on agent" : session.artifacts_expired ? "expired" : "available"
           ].forEach(value => addCell(row, value));
         }
       } catch (error) {

@@ -32,12 +32,13 @@ class ReportStore:
                 CREATE TABLE IF NOT EXISTS reported_alerts (
                     agent TEXT NOT NULL,
                     session_id TEXT NOT NULL,
+                    source TEXT NOT NULL,
                     time TEXT NOT NULL,
                     kind TEXT NOT NULL,
                     src TEXT NOT NULL DEFAULT '',
                     dst TEXT NOT NULL DEFAULT '',
                     data TEXT NOT NULL,
-                    UNIQUE (agent, session_id, time, kind, src, dst)
+                    UNIQUE (agent, session_id, source, time, kind, src, dst)
                 )
             """)
 
@@ -59,8 +60,8 @@ class ReportStore:
             for alert in alerts:
                 alert = {**alert, "agent_id": agent}
                 cur = db.execute(
-                    "INSERT OR IGNORE INTO reported_alerts VALUES(?,?,?,?,?,?,?)",
-                    (agent, alert["session_id"], alert["time"], alert["kind"],
+                    "INSERT OR IGNORE INTO reported_alerts VALUES(?,?,?,?,?,?,?,?)",
+                    (agent, alert["session_id"], alert["source"], alert["time"], alert["kind"],
                      alert.get("src") or "", alert.get("dst") or "", json.dumps(alert)),
                 )
                 new_alerts += cur.rowcount
@@ -80,19 +81,16 @@ class ReportStore:
         source: str | None = None, limit: int = 200,
     ) -> list[dict]:
         filters, args = [], []
-        for column, value in (("agent", agent), ("session_id", session_id)):
+        for column, value in (("agent", agent), ("session_id", session_id), ("source", source)):
             if value:
                 filters.append(f"{column}=?")
                 args.append(value)
         where = f" WHERE {' AND '.join(filters)}" if filters else ""
         with self._connect() as db:
             rows = db.execute(
-                f"SELECT data FROM reported_alerts{where} ORDER BY time DESC", args
+                f"SELECT data FROM reported_alerts{where} ORDER BY time DESC LIMIT ?", (*args, limit)
             ).fetchall()
-        alerts = [json.loads(row["data"]) for row in rows]
-        if source:
-            alerts = [a for a in alerts if a.get("source") == source]
-        return alerts[:limit]
+        return [json.loads(row["data"]) for row in rows]
 
     def counts(self) -> dict[str, dict]:
         """Sessions and alerts received per agent name."""
