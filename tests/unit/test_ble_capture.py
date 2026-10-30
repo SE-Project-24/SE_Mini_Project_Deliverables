@@ -16,7 +16,8 @@ class Scanner:
         assert scanning_mode == "active"
         self.callback = detection_callback
     async def __aenter__(self):
-        device = SimpleNamespace(address="AA:BB:CC:DD:EE:FF")
+        device = SimpleNamespace(address="AA:BB:CC:DD:EE:FF",
+                                 details={"props": {"AddressType": "public"}})
         for name in [None, "Scan response name", None]:
             self.callback(device, SimpleNamespace(local_name=name, rssi=-45, tx_power=None,
                           manufacturer_data={76: b"\x00\xff"}, service_data={"abcd": b"\x01"},
@@ -34,6 +35,7 @@ def test_advertisements_and_late_scan_response_are_persisted(tmp_path):
     directory = tmp_path / "ble" / result["id"]
     records = [json.loads(line) for line in (directory / "observations.jsonl").read_text().splitlines()]
     assert [r["local_name"] for r in records] == [None, "Scan response name", None]
+    assert records[0]["address_type"] == "public"
     assert records[0]["manufacturer_data"] == {"76": "00ff"}
     assert records[0]["service_data"] == {"abcd": "01"}
     assert all(r["protocol"] == "BLE" and "src_ip" not in r for r in records)
