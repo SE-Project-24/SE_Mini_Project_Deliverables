@@ -19,6 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status", help="show agent and host information")
 
+    wifi = sub.add_parser("wifi", help="inspect Wi-Fi monitor-mode support")
+    wifi.add_argument("interface")
     ble = sub.add_parser("ble", help="scan host Bluetooth advertisements")
     ble.add_argument("--duration", type=float, default=5)
     ble.add_argument("--results-root", type=Path, default=Path("results"))
@@ -47,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "wifi":
+        from pps_capture.wifi import monitor_capability
+        capability = monitor_capability(args.interface)
+        print(capability["message"])
+        return 0 if capability["ready"] else 1
     if args.command == "ble":
         from pps_capture.ble import BLECaptureError, scan_ble
         try:

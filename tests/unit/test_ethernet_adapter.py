@@ -190,7 +190,7 @@ def test_api_returns_403_with_the_privilege_message(tmp_path):
     from tests.auth_helpers import authenticated_client
 
     class DeniedManager:
-        def start(self, interface):
+        def start(self, interface, mode="ethernet"):
             raise CapturePermissionError(f"Not permitted to capture on {interface}")
 
     app = create_app(
