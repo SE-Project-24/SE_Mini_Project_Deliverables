@@ -87,7 +87,8 @@ def login(body: LoginRequest, request: Request, response: Response) -> dict:
         key=COOKIE_NAME,
         value=result["token"],
         httponly=True,
-        secure=os.environ.get("PPS_COOKIE_SECURE", "false").lower() == "true",
+        secure=request.url.scheme == "https"
+        or os.environ.get("PPS_COOKIE_SECURE", "false").lower() == "true",
         samesite="strict",
         max_age=8 * 60 * 60,
         path="/",

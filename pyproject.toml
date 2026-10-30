@@ -14,6 +14,7 @@ dependencies = [
     "argon2-cffi>=23.1",
     "uvicorn[standard]>=0.29",
     "scapy>=2.5",
+    "cryptography>=42",
     "bleak>=0.22,<4",
 ]
 
