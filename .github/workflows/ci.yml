@@ -87,3 +87,46 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Verify BLE scanning logic and persistence
         run: pytest tests/unit/test_ble_capture.py -v
+  browser-usability:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, msedge]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project and Playwright
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pip install playwright
+
+      - name: Install Playwright browsers
+        run: python -m playwright install chromium firefox
+
+      - name: Start dashboard server
+        shell: pwsh
+        run: |
+          $process = Start-Process python -ArgumentList "-m", "pps_central.main" -PassThru
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try {
+              Invoke-WebRequest http://127.0.0.1:8000 -TimeoutSec 2 | Out-Null
+              $ready = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+          if (-not $ready) {
+            throw "Dashboard server did not start"
+          }
+
+      - name: Run browser usability tests
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+        run: python -m pytest tests/integration/test_tc32_browser_checks.py -v
