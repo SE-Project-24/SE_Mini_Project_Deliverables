@@ -103,7 +103,17 @@ def test_tc08_session_export_end_to_end(tmp_path: Path):
         assert manifest["exported_at"] > 0
         assert manifest["session"]["interface"] == "eth0"
 
-    # Step 5: Verify export audit log
+    # Step 5: Verify export audit log permissions
+    operator_audit_resp = client.get(f"/api/v1/sessions/{session_id}/export/audit")
+    assert operator_audit_resp.status_code == 403
+
+    app.state.auth_manager.create_user("admin1", "StrongAdmin123!", "Admin")
+    admin_login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin1", "password": "StrongAdmin123!"},
+    )
+    assert admin_login_resp.status_code == 200
+
     audit_resp = client.get(f"/api/v1/sessions/{session_id}/export/audit")
     assert audit_resp.status_code == 200
     audit_records = audit_resp.json()

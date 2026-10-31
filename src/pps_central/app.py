@@ -507,7 +507,7 @@ def export_session(request: Request, session_id: str) -> StreamingResponse:
 @api.get("/sessions/{session_id}/export/audit")
 def list_export_audit(request: Request, session_id: str) -> list[dict]:
     """List export audit entries for a session (FR-15, SEC-REQ)."""
-    _require_user(request)
+    _require_admin(request)
     return _get_export_audit(request).list_exports(session_id=session_id)
 
 
@@ -517,7 +517,7 @@ def list_all_exports(
     limit: int = Query(default=200, ge=1, le=1000),
 ) -> list[dict]:
     """List all export audit entries across all sessions, newest first (FR-15, SEC-REQ)."""
-    _require_user(request)
+    _require_admin(request)
     return _get_export_audit(request).list_exports(limit=limit)
 
 
