@@ -1,4 +1,4 @@
-"""Unit tests for traffic observation models and filtering (issue #23, FR-14, TC-07)."""
+﻿"""Unit tests for traffic observation models and filtering (issue #23, FR-14, TC-07)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -200,8 +200,8 @@ def test_extract_traffic_from_pcap_arp_and_missing(tmp_path):
 def test_extract_traffic_from_pcap_icmp_tls_ipv6(tmp_path):
     pcap_path = tmp_path / "mixed.pcap"
     packets = [
-        Ether(dst="00:11:22:33:44:55") / IPv6(src="2001:db8::1", dst="2001:db8::2") / TCP(sport=10000, dport=443),
-        Ether(dst="00:11:22:33:44:55") / IP(src="1.1.1.1", dst="2.2.2.2") / ICMP(),
+        Ether(src="00:11:22:33:44:66", dst="00:11:22:33:44:55") / IPv6(src="2001:db8::1", dst="2001:db8::2") / TCP(sport=10000, dport=443),
+        Ether(src="00:11:22:33:44:66", dst="00:11:22:33:44:55") / IP(src="1.1.1.1", dst="2.2.2.2") / ICMP(),
     ]
     wrpcap(str(pcap_path), packets)
 
