@@ -160,6 +160,26 @@ def test_build_session_archive_raises_for_missing_session(tmp_path):
         build_session_archive(tmp_path, "nonexistent", {}, "op", 0.0)
 
 
+@pytest.mark.parametrize("session_id", ["..", "../outside", "."])
+def test_build_session_archive_rejects_paths_outside_results_root(tmp_path, session_id):
+    root = tmp_path / "results"
+    root.mkdir()
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "capture.pcap").write_bytes(b"secret")
+    with pytest.raises(FileNotFoundError, match="Session directory not found"):
+        build_session_archive(root, session_id, {}, "op", 0.0)
+
+
+def test_export_not_found_does_not_reveal_server_paths(tmp_path):
+    app = create_app(results_root=tmp_path)
+    _bootstrap_user(app)
+    client = TestClient(app)
+    _login(client)
+    r = client.get("/api/v1/sessions/no-such-session/export")
+    assert r.status_code == 404
+    assert str(tmp_path) not in r.text
+
+
 def test_build_session_archive_raises_when_no_capture_files(tmp_path):
     sdir = tmp_path / "empty-session"
     sdir.mkdir()

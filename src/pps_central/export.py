@@ -110,10 +110,12 @@ def build_session_archive(
     exported_at: float,
 ) -> bytes:
     """Return the zip archive as bytes, or raise FileNotFoundError if no data exists."""
-    root = Path(results_root)
-    sdir = root / session_id
-    if not sdir.is_dir():
-        raise FileNotFoundError(f"Session directory not found: {sdir}")
+    root = Path(results_root).resolve()
+    sdir = (root / session_id).resolve()
+    # Only a session folder directly inside the results root can be exported; this
+    # rejects IDs such as ".." and never reveals server paths in the error.
+    if sdir.parent != root or not sdir.is_dir():
+        raise FileNotFoundError(f"Session directory not found: {session_id}")
 
     buf = io.BytesIO()
     added_any = False
