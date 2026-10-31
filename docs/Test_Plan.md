@@ -534,8 +534,8 @@ The following test cases are derived from the functional, non-functional and sec
 **Expected Result:**  
 The capture starts successfully and packets are captured from the selected interface.
 
-**Actual Result:** Adapter contract and fake-session start/stop tests passed. Real interface packet capture was not verified.
-**Status:** Partial - real capture not verified.
+**Actual Result:** Automated tests pass for the capture adapter contract, Ethernet adapter (promiscuous mode, privilege errors), capture manager and per-interface start controls (`test_capture_adapter`, `test_ethernet_adapter`, `test_capture_manager`, `test_issue12_interface_controls`). Live capture on a real interface needs administrator rights and Npcap and was not executed in the test run; the one real-interface test is skipped on Windows (needs an unprivileged Linux user).  
+**Status:** Partial - automated tests pass; live capture on real hardware not executed.
 
 ---
 
@@ -555,8 +555,8 @@ The capture starts successfully and packets are captured from the selected inter
 **Expected Result:**  
 The session stops and a readable PCAPNG file is created for the session.
 
-**Actual Result:** PCAP/PCAPNG import tests passed, but live capture stop and PCAPNG creation were not verified.
-**Status:** Partial - live capture workflow not verified.
+**Actual Result:** Automated tests pass for stopping sessions and writing one PCAPNG per session with monotonic millisecond timestamps (`test_session_recorder`, `test_capture_manager`, `test_issue12_interface_controls`).  
+**Status:** Pass (automated)
 
 ---
 
@@ -577,8 +577,8 @@ The session stops and a readable PCAPNG file is created for the session.
 **Expected Result:**  
 The file is accepted and processed through the same analysis pipeline used for a completed capture session.
 
-**Actual Result:** Automated tests for file validation, import session creation, and analysis passed. Full user workflow was not verified.
-**Status:** Partial - automated import coverage only.
+**Actual Result:** Automated tests pass: .pcap/.pcapng accepted by extension and magic bytes, other files rejected, imported file analysed like a live session (`test_pcap_import`). Also shown in demos/sprint1.mp4 and demos/sprint2.mp4.  
+**Status:** Pass
 
 ---
 
@@ -597,8 +597,8 @@ The file is accepted and processed through the same analysis pipeline used for a
 **Expected Result:**  
 At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated where applicable.
 
-**Actual Result:** Zeek runner and analysis tests passed. Four Zeek fixture integration tests were skipped.
-**Status:** Partial - fixture verification pending.
+**Actual Result:** Real Zeek 9.0.0 integration tests pass (`test_zeek_fixtures`, run with PPS_RUN_ZEEK_TESTS=1 and in the CI `zeek-detections` job): conn, dns and http logs from `http_dns.pcap`; notice.log alerts for SQL injection, ARP spoofing and evil-twin APs. Unit tests cover analysis failures (`test_session_analysis`).  
+**Status:** Pass
 
 ---
 
@@ -617,8 +617,8 @@ At minimum, `conn.log`, `dns.log`, `http.log` and `notice.log` are generated whe
 **Expected Result:**  
 The dashboard displays the alert and identifies its source and originating agent.
 
-**Actual Result:** The dashboard alert-display test was expected to fail because the feature is not implemented.
-**Status:** Blocked - see Issue #15.
+**Actual Result:** Automated tests pass: Zeek notices become alerts labelled with source and agent, served by `/api/v1/alerts` and shown in the dashboard Alerts table (`test_dashboard_alerts`, `test_tc05_dashboard_alerts`, `test_multi_agent`). Shown in both demo videos.  
+**Status:** Pass
 
 ---
 
@@ -638,8 +638,8 @@ The dashboard displays the alert and identifies its source and originating agent
 **Expected Result:**  
 The live dashboard refreshes at least every 5 seconds.
 
-**Actual Result:** Automatic dashboard refresh tests were expected to fail because the feature is not implemented.
-**Status:** Blocked - see Issue #15.
+**Actual Result:** Automated tests pass: the dashboard refreshes every 5 seconds (`test_dashboard_alerts`, `test_tc06_dashboard_refresh`). In demos/sprint1.mp4 new alerts appear within 5 seconds of the import.  
+**Status:** Pass
 
 ---
 
@@ -659,8 +659,8 @@ The live dashboard refreshes at least every 5 seconds.
 **Expected Result:**  
 The displayed traffic changes according to the selected filters.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass for filtering by protocol, address, time range and agent (`test_traffic`, `test_tc07_traffic_filter`, `test_multi_agent`).  
+**Status:** Pass
 
 ---
 
@@ -680,8 +680,8 @@ The displayed traffic changes according to the selected filters.
 **Expected Result:**  
 A single archive containing the PCAPNG and related logs is generated successfully.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass: a session exports as one ZIP with the capture, Zeek logs and a manifest; login required; unknown sessions and paths outside the results folder are rejected (`test_session_export`, `test_tc08_session_export`). Delivered after the Sprint 2 freeze (#66).  
+**Status:** Pass (post-freeze)
 
 ---
 
@@ -701,8 +701,8 @@ A single archive containing the PCAPNG and related logs is generated successfull
 **Expected Result:**  
 The agent is successfully registered and appears in the dashboard.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass: an Admin registers an agent and receives a unique API key once; only a hash is stored; the agent appears in `/api/v1/agents` and the dashboard Agents table (`test_agent_registration`). Shown in demos/sprint2.mp4.  
+**Status:** Pass
 
 ---
 
@@ -723,8 +723,8 @@ The agent is successfully registered and appears in the dashboard.
 **Expected Result:**  
 Protected operations are blocked before authentication and become available after successful authentication.
 
-**Actual Result:** The protected-operation authentication test was expected to fail because authentication is not implemented.
-**Status:** Blocked - see Issue #8.
+**Actual Result:** Automated tests pass: protected endpoints return 401 without a session; Operators cannot perform Admin actions (`test_auth_issue8`, `test_agent_registration`, `test_tc10_template`).  
+**Status:** Pass
 
 ---
 
@@ -744,7 +744,7 @@ Protected operations are blocked before authentication and become available afte
 **Expected Result:**  
 The agent sustains up to 50 Mbps aggregate throughput with no more than 1% frame loss during the 10-minute test.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** Not executed (#31).  
 **Status:** Not Run
 
 ---
@@ -763,7 +763,7 @@ The agent sustains up to 50 Mbps aggregate throughput with no more than 1% frame
 **Expected Result:**  
 The agent supports at least 8 hours of continuous capture at typical office load within the 64 GB storage limit before rotation.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** Not executed (#31).  
 **Status:** Not Run
 
 ---
@@ -782,7 +782,7 @@ The agent supports at least 8 hours of continuous capture at typical office load
 **Expected Result:**  
 The first-time Operator completes the task within 5 minutes without requiring documentation.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** The usability study with three first-time users was not carried out.  
 **Status:** Not Run
 
 ---
@@ -801,7 +801,7 @@ The first-time Operator completes the task within 5 minutes without requiring do
 **Expected Result:**  
 The agent runs continuously for at least 4 hours without a manual restart.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** Not executed (#31).  
 **Status:** Not Run
 
 ---
@@ -820,7 +820,7 @@ The agent runs continuously for at least 4 hours without a manual restart.
 **Expected Result:**  
 RAM usage is no more than 500 MB at idle and CPU usage does not exceed one sustained CPU core during typical load.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** Not executed (#31).  
 **Status:** Not Run
 
 ---
@@ -839,8 +839,8 @@ RAM usage is no more than 500 MB at idle and CPU usage does not exceed one susta
 **Expected Result:**  
 The dashboard supports at least 10 simultaneously registered agents without the live refresh interval exceeding 10 seconds.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Functional multi-agent tests pass with two agents reporting into one view (`test_multi_agent`), and two agents are shown in demos/sprint2.mp4. The 10-agent scalability measurement was not executed (#31).  
+**Status:** Partial - functional only; 10-agent measurement not run.
 
 ---
 
@@ -859,7 +859,7 @@ The dashboard supports at least 10 simultaneously registered agents without the 
 **Expected Result:**  
 The core dashboard functions render and work correctly on all three supported browsers.
 
-**Actual Result:** To be recorded during execution.  
+**Actual Result:** Playwright checks for 360 to 1280 px in Chromium, Firefox and Edge were written (#59) but were not executed: they expect the dashboard without signing in, and CI does not run them yet.  
 **Status:** Not Run
 
 ---
@@ -880,8 +880,8 @@ The core dashboard functions render and work correctly on all three supported br
 **Expected Result:**  
 Captured PCAP files and Zeek logs are encrypted at rest and cannot be read without the required key/passphrase.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Encryption at rest was not implemented (#20); captures and logs are stored unencrypted. See docs/Deviations.md DEV-14.  
+**Status:** Fail - not implemented.
 
 ---
 
@@ -898,8 +898,8 @@ Captured PCAP files and Zeek logs are encrypted at rest and cannot be read witho
 **Expected Result:**  
 Agent-dashboard and dashboard-browser communication uses TLS 1.2 or above and plain HTTP is disabled by default.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests against a real HTTPS server pass: TLS 1.2 or 1.3 negotiated, untrusted certificates rejected, agents report over HTTPS, session cookie marked Secure (`test_tls`).  
+**Status:** Pass
 
 ---
 
@@ -917,8 +917,8 @@ Agent-dashboard and dashboard-browser communication uses TLS 1.2 or above and pl
 **Expected Result:**  
 The account is locked for 15 minutes after five failed login attempts.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass: Argon2 password hashing; the account locks after 5 failed attempts and unlocks after 15 minutes (`test_auth_issue8`).  
+**Status:** Pass
 
 ---
 
@@ -938,8 +938,8 @@ The account is locked for 15 minutes after five failed login attempts.
 **Expected Result:**  
 The audit log records the required actions together with information about who performed them and when.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Session exports are audit-logged with user, time and size (`test_session_export`). Session start/stop and configuration changes are not audited.  
+**Status:** Partial - exports only.
 
 ---
 
@@ -956,8 +956,8 @@ The audit log records the required actions together with information about who p
 **Expected Result:**  
 The dashboard rejects data from the unregistered or unauthenticated agent.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass: unknown, malformed, wrong-secret and revoked agent keys get 401, and reports from them are rejected before parsing (`test_agent_registration`, `test_multi_agent`).  
+**Status:** Pass
 
 ---
 
@@ -975,8 +975,8 @@ The dashboard rejects data from the unregistered or unauthenticated agent.
 **Expected Result:**  
 The management API binds only to the configured management address and does not bind to the interface being actively captured.
 
-**Actual Result:** To be recorded during execution.  
-**Status:** Not Run
+**Actual Result:** Automated tests pass: the service binds to 127.0.0.1 by default or the configured PPS_MGMT_HOST, and serves HTTPS unless plain HTTP is explicitly allowed (`test_tls`).  
+**Status:** Pass
 
 ---
 
@@ -1025,34 +1025,31 @@ The management API binds only to the configured management address and does not 
 
 ## Automated test execution
 
-**Command:** `python -m pytest tests -v`
+**Date:** 31 Oct 2026, release `v1.1` plus #67 and #69 (main at the end of Sprint 2 work).
 
-**Environment:** Windows, Python 3.14.3, pytest 9.1.1
+**Command:** `PPS_RUN_ZEEK_TESTS=1 python -m pytest tests --cov` (real Zeek 9.0.0 via Docker)
 
-**Actual result:** 53 passed, 4 skipped, 4 xfailed, 0 unexpected failures. One Starlette deprecation warning was reported.
+**Environment:** Windows 11, Python 3.12.3, pytest 9.1.1. CI additionally runs the suite on Ubuntu, the real-Zeek job, and Windows Wi-Fi and BLE jobs on every pull request.
 
-**Lint command:** `python -m ruff check .`
-
-**Lint result:** All checks passed.
+**Actual result:** 294 passed, 1 skipped, 0 failed. `ruff check .` reports no problems.
 
 | Result | Count | Interpretation |
 |---|---:|---|
-| Passed | 53 | Automated tests passed |
-| Skipped | 4 | Zeek fixture tests were skipped because the required test configuration was not enabled |
-| Expected failures (XFAIL) | 4 | Tests exposed known feature gaps: TC-05 dashboard alerts, TC-06 automatic dashboard refresh (two tests), and TC-10 authentication |
-| Unexpected failures | 0 | No unexpected test failures in this run |
+| Passed | 294 | Unit, integration and real-Zeek tests passed |
+| Skipped | 1 | `test_real_unprivileged_start_fails_with_a_clear_error` needs an unprivileged Linux user |
+| Failed | 0 | |
 
-## Limitations and outstanding work
+The browser checks in `tests/integration/test_tc32_browser_checks.py` were not part of this run (see NTC-07).
 
-- TC-01 adapter and fake-session tests passed, but real packet capture has not been demonstrated by those tests.
-- PCAP/PCAPNG import tests passed; this does not establish that all live capture requirements are satisfied.
-- TC-05 dashboard alert display remains blocked.
-- TC-06 automatic dashboard refresh remains blocked.
-- TC-10 authentication for protected operations remains blocked.
-- Four Zeek fixture tests were skipped and have not been verified in this run.
-- The full functional, non-functional and security test plan has not been completed. Tests not executed must remain Not Run until actual evidence is recorded.
+**Statement coverage per package:** pps_agent 94%, pps_analysis 96%, pps_capture 92%, pps_central 94%, pps_contracts 100%; each meets the NFR-04 threshold of 70%, enforced in CI.
 
-These automated results do not mean all planned test cases or application acceptance criteria have passed.
+## Summary of results
 
+| Status | Test cases |
+|---|---|
+| Pass | TC-02 to TC-10, STC-02, STC-03, STC-05, STC-06 |
+| Partial | TC-01 (live capture not executed), NTC-06 (functional only), STC-04 (exports only) |
+| Fail | STC-01 (encryption at rest not implemented) |
+| Not Run | NTC-01 to NTC-05, NTC-07 |
 
-The status will be updated after test execution. Tests must not be marked as passed before they are actually executed.
+TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14).
