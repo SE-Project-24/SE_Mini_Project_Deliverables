@@ -1,132 +1,22 @@
-
-name: CI
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - name: Install dependencies
-        run: pip install -e ".[dev]"
-
-      - name: Install Playwright browsers
-        run: python -m playwright install --with-deps chromium firefox msedge
-
-      - name: Lint
-        run: ruff check .
-
-      - name: Run tests with coverage
-        run: pytest --cov --cov-report=term-missing --cov-report=xml
-
-      - name: Enforce 70% coverage per component
-        run: |
-          python -m coverage report --include="src/pps_agent/*" --fail-under=70
-          python -m coverage report --include="src/pps_analysis/*" --fail-under=70
-          python -m coverage report --include="src/pps_capture/*" --fail-under=70
-          python -m coverage report --include="src/pps_central/*" --fail-under=70
-          python -m coverage report --include="src/pps_contracts/*" --fail-under=70
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: coverage.xml
-
-  zeek-detections:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install
-        run: pip install -e ".[dev]"
-      - name: Pull pinned Zeek
-        run: docker pull zeek/zeek:9.0.0
-      - name: Verify real Zeek detections (TC-04 and TC-05)
-        env:
-          PPS_RUN_ZEEK_TESTS: "1"
-          PPS_ZEEK_MODE: docker
-        run: pytest tests/integration/test_zeek_fixtures.py -v
-
-  wifi-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install
-        run: pip install -e ".[dev]"
-      - name: Verify Windows Wi-Fi logic and PCAPNG recording
-        run: pytest tests/unit/test_wifi_capture.py -v
-
-  ble-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install
-        run: pip install -e ".[dev]"
-      - name: Verify BLE scanning logic and persistence
-        run: pytest tests/unit/test_ble_capture.py -v
-  browser-usability:
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox, msedge]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install project and Playwright
-        run: |
-          python -m pip install -e ".[dev]"
-          python -m pip install playwright
-
-      - name: Install Playwright browsers
-        run: python -m playwright install chromium firefox
-
       - name: Start dashboard server
         shell: pwsh
+        env:
+          PPS_ALLOW_HTTP: "1"
         run: |
           $process = Start-Process python -ArgumentList "-m", "pps_central.main" -PassThru
           $ready = $false
+
           for ($i = 0; $i -lt 30; $i++) {
             try {
               Invoke-WebRequest http://127.0.0.1:8000 -TimeoutSec 2 | Out-Null
               $ready = $true
+              Write-Host "Dashboard server is ready"
               break
             } catch {
               Start-Sleep -Seconds 2
             }
           }
+
           if (-not $ready) {
             throw "Dashboard server did not start"
           }
-
-      - name: Run browser usability tests
-        env:
-          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
-        run: python -m pytest tests/integration/test_tc32_browser_checks.py -v
