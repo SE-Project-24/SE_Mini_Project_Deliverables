@@ -18,6 +18,7 @@ from pps_analysis.correlation import (
     correlate,
     session_observations,
 )
+from pps_analysis.devices import DeviceInventory
 from pps_analysis.traffic import TrafficRecord, filter_traffic, load_session_traffic
 from pps_capture import CapturePermissionError
 from pps_capture.ble import BLECaptureError, scan_ble
@@ -411,6 +412,45 @@ def get_traffic(
     filtered = filter_traffic(records, protocol, address, start_time, end_time, agent_id)
     return [record.to_dict() for record in filtered]
 
+
+@api.get("/devices")
+def list_devices(
+    request: Request,
+    agent_id: str | None = None,
+    session_id: str | None = None,
+) -> list[dict]:
+    """Device inventory with unique MAC/BLE/IP addresses and OUI manufacturer lookup (FR-16, SAD A-08).
+
+    Scans traffic records and capture files from the results root for unique devices and resolves
+    manufacturer names from the first 3 octets of each MAC/BLE address via the bundled OUI table.
+    """
+    _require_user(request)
+    traffic_provider: Callable[[str], list[TrafficRecord]] = request.app.state.traffic_provider
+    fleet_provider: Callable[[], list[TrafficRecord]] = request.app.state.fleet_traffic_provider
+
+    records = traffic_provider(session_id) if session_id else fleet_provider()
+    if agent_id:
+        records = [r for r in records if r.agent_id == agent_id]
+
+    inventory = DeviceInventory()
+    inventory.ingest(records)
+
+    root = Path(request.app.state.results_root)
+    if session_id:
+        dirs = [root / session_id] if (root / session_id).is_dir() else []
+    else:
+        dirs = [d for d in root.iterdir() if d.is_dir()] if root.is_dir() else []
+
+    for sdir in dirs:
+        for suffix in (".pcapng", ".pcap"):
+            cap = sdir / f"capture{suffix}"
+            if cap.is_file():
+                inventory.ingest_pcap(cap, session_id=sdir.name)
+                break
+
+    inventory.ingest_ble(root)
+
+    return inventory.devices()
 
 
 def _get_export_audit(request):

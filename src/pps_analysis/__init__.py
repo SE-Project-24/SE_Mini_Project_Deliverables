@@ -3,6 +3,13 @@
 Zeek runner: `pps_analysis.zeek_runner` (setup in docs/Zeek_Setup.md).
 """
 
+from pps_analysis.devices import DeviceInventory, lookup_manufacturer
 from pps_analysis.traffic import TrafficFilter, TrafficRecord, filter_traffic
 
-__all__ = ["TrafficFilter", "TrafficRecord", "filter_traffic"]
+__all__ = [
+    "DeviceInventory",
+    "TrafficFilter",
+    "TrafficRecord",
+    "filter_traffic",
+    "lookup_manufacturer",
+]
