@@ -2,7 +2,7 @@
 
 **Project:** Pocket Packet Sniffer (PPS)
 **Baseline documents:** [SRS](SRS.md) v1.2, [Software Architecture and Design Specification](Software_Architecture_and_Design_Specification.md) v1.1, [Test Plan](Test_Plan.md) PPS-TP-01
-**Status:** Final at the Sprint 2 freeze (30 Oct 2026).
+**Status:** Final at the Sprint 2 freeze (30 Oct 2026), with post-freeze updates recorded under DEV-14 (31 Oct 2026).
 
 This document lists every place where the implementation differs from what the SRS, SAD or Test Plan specified, with the reason for the change and its effect. Each entry links to the GitHub issue or pull request where the change was made.
 
@@ -147,5 +147,14 @@ Not delivered by the freeze on 30 Oct 2026:
 | FR-16: device inventory with OUI lookup | #26 | Not implemented as a separate inventory view. Vendor (OUI) lookup exists as part of cross-interface correlation (#29). |
 | NFR-01/02/05/06/07: performance, reliability, resource and scalability runs | #31 | Test runs not carried out, so these NFRs are unverified. |
 | NFR-03/08: usability study and cross-browser checks | #32 | Browser checks were started (PR #59) but not completed; the usability study with three first-time users was not run. |
+
+**Delivered after the freeze (31 Oct 2026).** These were merged one day after the Sprint 2 freeze and are not part of the `v1.0` release:
+
+| Requirement | Issue | What was delivered | Still missing |
+|---|---|---|---|
+| FR-15: export a session as one archive | #24 (PR #66) | `GET /api/v1/sessions/{id}/export` returns the capture, Zeek logs and a manifest as one ZIP; login required; dashboard Export action. | Sessions reported by remote agents cannot be exported centrally, since their captures stay on the agent (DEV-02). |
+| SEC-REQ-05: audit log | #25 (PR #66) | Every export is recorded with user, time and archive size (`/api/v1/exports/audit`). | Session start/stop and configuration changes are not audited. |
+| FR-16: device inventory with OUI lookup | #26 (PR #67) | `GET /api/v1/devices` lists unique MAC and BLE addresses from captures and BLE scans with OUI vendor names. | API only; no dashboard table. |
+| NFR-08: cross-browser checks | #32 (PR #59) | Playwright checks at 360 to 1280 px for Chromium, Firefox and Edge. | The checks expect the dashboard without signing in, so they skip in CI; the usability study (NFR-03) was not run. |
 
 The remaining open deviations are DEV-02 (partly resolved), DEV-03 and DEV-04, explained above.
