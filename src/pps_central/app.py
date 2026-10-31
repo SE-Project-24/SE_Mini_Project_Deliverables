@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
@@ -26,6 +26,7 @@ from pps_central.agents import AgentRegistry
 from pps_central.alerts import collect_alerts
 from pps_central.auth import COOKIE_NAME, AuthManager
 from pps_central.capture_manager import CaptureManager
+from pps_central.export import ExportAuditLog, build_session_archive
 from pps_central.reports import ReportStore
 from pps_contracts import SCHEMA_VERSION
 
@@ -409,6 +410,75 @@ def get_traffic(
     records = traffic_provider(session_id) if session_id else fleet_provider()
     filtered = filter_traffic(records, protocol, address, start_time, end_time, agent_id)
     return [record.to_dict() for record in filtered]
+
+
+
+def _get_export_audit(request):
+    audit = getattr(request.app.state, "export_audit", None)
+    if audit is None:
+        audit = ExportAuditLog(request.app.state.results_root / "export_audit.db")
+        request.app.state.export_audit = audit
+    return audit
+
+
+@api.get("/sessions/{session_id}/export")
+def export_session(request: Request, session_id: str) -> StreamingResponse:
+    """Download session PCAPNG + Zeek logs as a zip archive (FR-15, TC-08).
+
+    Requires an authenticated user session. The export is written to an audit log.
+    """
+    import time as _time
+    user = _require_user(request)
+    store = _get_store(request)
+    session = store.get(session_id)
+    session_meta: dict = {}
+    if session:
+        session_meta = session.to_dict()
+    else:
+        reported = request.app.state.report_store.list_sessions(limit=500)
+        for s in reported:
+            if s.get("id") == session_id:
+                session_meta = s
+                break
+
+    exported_at = _time.time()
+    try:
+        archive = build_session_archive(
+            request.app.state.results_root,
+            session_id,
+            session_meta,
+            user["username"],
+            exported_at,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    audit = _get_export_audit(request)
+    audit.record(session_id, user["username"], archive_bytes=len(archive))
+
+    filename = f"session_{session_id}.zip"
+    return StreamingResponse(
+        iter([archive]),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@api.get("/sessions/{session_id}/export/audit")
+def list_export_audit(request: Request, session_id: str) -> list[dict]:
+    """List export audit entries for a session (FR-15, SEC-REQ)."""
+    _require_user(request)
+    return _get_export_audit(request).list_exports(session_id=session_id)
+
+
+@api.get("/exports/audit")
+def list_all_exports(
+    request: Request,
+    limit: int = Query(default=200, ge=1, le=1000),
+) -> list[dict]:
+    """List all export audit entries across all sessions, newest first (FR-15, SEC-REQ)."""
+    _require_user(request)
+    return _get_export_audit(request).list_exports(limit=limit)
 
 
 def create_app(

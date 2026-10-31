@@ -90,8 +90,8 @@
   <h2>Recent Sessions (Last 50)</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Session ID</th><th>Agent</th><th>Interface</th><th>Start Time (UTC)</th><th>Status</th><th>Artifacts</th></tr></thead>
-      <tbody id="sessions-body"><tr><td colspan="6">Loading sessions...</td></tr></tbody>
+      <thead><tr><th>Session ID</th><th>Agent</th><th>Interface</th><th>Start Time (UTC)</th><th>Status</th><th>Artifacts</th><th>Action</th></tr></thead>
+      <tbody id="sessions-body"><tr><td colspan="7">Loading sessions...</td></tr></tbody>
     </table>
   </div>
 
@@ -271,7 +271,7 @@
         body.replaceChildren();
 
         if (!sessions.length) {
-          showTableMessage(body, 6, "No recorded sessions yet.");
+          showTableMessage(body, 7, "No recorded sessions yet.");
           return;
         }
 
@@ -282,9 +282,19 @@
             session.start_time, session.status,
             session.reported ? "on agent" : session.artifacts_expired ? "expired" : "available"
           ].forEach(value => addCell(row, value));
+          const actionCell = row.insertCell();
+          if (!session.reported && !session.artifacts_expired) {
+            const link = document.createElement('a');
+            link.href = `/api/v1/sessions/${encodeURIComponent(session.id)}/export`;
+            link.textContent = 'Export';
+            link.setAttribute('download', '');
+            actionCell.appendChild(link);
+          } else {
+            actionCell.textContent = '—';
+          }
         }
       } catch (error) {
-        showTableMessage(body, 6, `Could not load sessions: ${error.message}`, true);
+        showTableMessage(body, 7, `Could not load sessions: ${error.message}`, true);
       }
     }
 
