@@ -820,8 +820,9 @@ The agent runs continuously for at least 4 hours without a manual restart.
 **Expected Result:**  
 RAM usage is no more than 500 MB at idle and CPU usage does not exceed one sustained CPU core during typical load.
 
-**Actual Result:** Not executed (#31).  
-**Status:** Not Run
+**Actual Result:** Issue #76 measured an offline recorder replay: peak idle worker RSS 113.54 MB; mean/peak one-second CPU samples 5.48%/17.00% of one core over 30 seconds. This excludes live acquisition and Zeek; typical office load remains unverified. See [method and raw evidence](Resource_Scalability.md).
+
+**Status:** Partial — replay resource measurements only.
 
 ---
 
@@ -839,8 +840,9 @@ RAM usage is no more than 500 MB at idle and CPU usage does not exceed one susta
 **Expected Result:**  
 The dashboard supports at least 10 simultaneously registered agents without the live refresh interval exceeding 10 seconds.
 
-**Actual Result:** Functional multi-agent tests pass with two agents reporting into one view (`test_multi_agent`), and two agents are shown in demos/sprint2.mp4. The 10-agent scalability measurement was not executed (#31).  
-**Status:** Partial - functional only; 10-agent measurement not run.
+**Actual Result:** Issue #76 ran ten separately authenticated CLI reporting processes against one local central service. All seven API polling rounds showed ten online agents and ten sessions; slowest five-endpoint round was 0.0253 s (rounded up). Browser-visible refresh was not measured because no browser was connected. See [method and raw evidence](Resource_Scalability.md).
+
+**Status:** Partial — ten-agent API measurement complete; browser refresh unverified.
 
 ---
 
@@ -1048,8 +1050,8 @@ The browser checks in `tests/integration/test_tc32_browser_checks.py` were not p
 | Status | Test cases |
 |---|---|
 | Pass | TC-02 to TC-10, STC-02, STC-03, STC-05, STC-06 |
-| Partial | TC-01 (live capture not executed), NTC-06 (functional only), STC-04 (exports only) |
+| Partial | TC-01 (live capture not executed), NTC-05 (replay only), NTC-06 (ten-agent API only), STC-04 (exports only) |
 | Fail | STC-01 (encryption at rest not implemented) |
-| Not Run | NTC-01 to NTC-05, NTC-07 |
+| Not Run | NTC-01 to NTC-04, NTC-07 |
 
 TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14).
