@@ -111,3 +111,12 @@ def test_arp_benign_repeats_probes_and_expired_bindings_do_not_alert(tmp_path):
     result = run_zeek(capture, tmp_path / "out")
     assert result.ok, result.stderr
     assert "notice" not in result.logs
+
+
+def test_traffic_spike_raises_anomaly_alert_with_real_zeek(tmp_path):
+    from pps_analysis.session_analysis import AnalysisStatus, analyze_capture
+
+    result = analyze_capture(FIXTURES / "traffic_spike.pcap", "sess-spike", "agent-1", tmp_path)
+    assert result.status is AnalysisStatus.SUCCEEDED, result.detail
+    [alert] = [a for a in result.alerts if a.source == "anomaly"]
+    assert (alert.kind, alert.src) == ("PPS::Traffic_Spike", "192.168.1.30")
