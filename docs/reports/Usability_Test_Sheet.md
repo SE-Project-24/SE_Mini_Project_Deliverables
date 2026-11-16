@@ -1,0 +1,55 @@
+# Usability Test Sheet (NTC-03)
+
+**Requirement:** NFR-03: a first-time Operator gets a session running (or imports a sample PCAP) and sees live stats within 5 minutes, without consulting documentation. At least 2 of 3 first-time users must succeed.
+**Issue:** #77
+**Run by:** __________________ **Date:** __________
+
+## Before each participant
+
+1. Start Docker Desktop (Zeek runs in it).
+2. Start a fresh central service with a known Admin account:
+   ```powershell
+   Remove-Item -Recurse -Force results\usability -ErrorAction SilentlyContinue
+   $env:PPS_RESULTS_ROOT="results\usability"
+   $env:PPS_BOOTSTRAP_ADMIN_USERNAME="operator"
+   $env:PPS_BOOTSTRAP_ADMIN_PASSWORD="Usability-Test-1!"
+   pps-central
+   ```
+3. Open https://127.0.0.1:8000 in a browser and accept the certificate warning, so the participant starts on the sign-in page.
+4. Open a second PowerShell window in the project folder with the virtual environment active.
+5. Make sure the participant has **not** seen the README, the docs or the demo videos.
+
+## What to say to the participant
+
+Read this out, word for word, and nothing else:
+
+> "This is Pocket Packet Sniffer, a tool that analyses network captures. You are an operator.
+> Your username is **operator** and your password is **Usability-Test-1!**.
+> There is a capture file called **`tests\fixtures\sql_injection.pcap`**. The command to bring a capture
+> into the tool is `pps-agent import <file> --results-root results\usability`.
+> Your task: get that capture into the tool and find what the dashboard reports about it.
+> Please think aloud. I can't help you, but you can stop at any time."
+
+Start the timer when you finish reading.
+
+## When to stop the timer
+
+Stop when the participant points at the SQL-injection alerts (or the new session) on the dashboard, or after 5 minutes, whichever comes first.
+
+## Results
+
+| # | Participant (first name or initials) | Has used Wireshark or similar before? | Time (mm:ss) | Completed within 5 min? | Where they got stuck / comments |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+
+**Result:** ___ of 3 completed within 5 minutes. NFR-03 is **met / not met** (needs at least 2 of 3).
+
+## Observations
+
+Note anything the participants found confusing: wording on the page, the certificate warning, where to look for alerts, error messages. These go into the System Validation Report as usability findings.
+
+- 
+- 
+- 
