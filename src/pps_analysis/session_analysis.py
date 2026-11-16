@@ -16,6 +16,10 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
+from scapy.error import Scapy_Exception
+
+from pps_analysis.anomaly import AnomalyConfig, detect_anomalies
+from pps_analysis.traffic import extract_traffic_from_pcap
 from pps_analysis.zeek_runner import ZeekUnavailableError, run_zeek
 from pps_contracts.alerts import SOURCE_ZEEK, Alert
 
@@ -128,7 +132,14 @@ def analyze_capture(
         return finish(AnalysisStatus.FAILED, AnalysisError.ZEEK_FAILED, zeek.stderr.strip()[-2000:],
                       logs=zeek.logs)
     alerts = parse_notices(zeek.logs["notice"], agent_id, session_id) if "notice" in zeek.logs else []
-    return finish(AnalysisStatus.SUCCEEDED, logs=zeek.logs, alerts=alerts)
+    detail = ""
+    try:
+        records = extract_traffic_from_pcap(pcap, session_id, agent_id)
+        alerts += detect_anomalies(records, agent_id, session_id, AnomalyConfig.from_env())
+    except (OSError, ValueError, Scapy_Exception) as exc:
+        # The anomaly check is extra to Zeek; its failure must not fail the analysis.
+        detail = f"anomaly detection skipped: {exc}"
+    return finish(AnalysisStatus.SUCCEEDED, logs=zeek.logs, alerts=alerts, detail=detail)
 
 
 def load_result(results_root: Path, session_id: str) -> AnalysisResult | None:
