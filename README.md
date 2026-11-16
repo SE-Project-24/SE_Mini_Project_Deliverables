@@ -108,6 +108,15 @@ Linux BlueZ and Windows Bluetooth are supported through Bleak. Advertisement
 and scan-response observations are saved separately from IP traffic; see
 [BLE setup and capture limits](docs/BLE_Capture.md).
 
+### Statistical anomaly detection
+
+After Zeek, every analysed session is also checked for traffic spikes (FR-09). Packets are
+counted per sending host and protocol in 10-second intervals; an interval more than 3
+standard deviations above that host and protocol's previous 30 intervals raises a
+`PPS::Traffic_Spike` alert with source `anomaly`, shown in the dashboard next to the Zeek
+alerts. Tune it with `PPS_ANOMALY_BUCKET_SECONDS`, `PPS_ANOMALY_WINDOW` and
+`PPS_ANOMALY_THRESHOLD`. Try it with `pps-agent import tests/fixtures/traffic_spike.pcap`.
+
 ### Probable cross-interface correlation
 
 `GET /api/v1/correlations` suggests when one device appears on several
