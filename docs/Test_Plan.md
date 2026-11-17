@@ -695,8 +695,12 @@ A single archive containing the PCAPNG and related logs is generated successfull
 **Steps:**
 1. Open the agent management page.
 2. Register a new agent.
-3. Provide the generated credential to the agent.
-4. Connect the agent to the dashboard.
+3. Generate an agent API key and copy the displayed key securely.
+4. Verify the key is displayed only once and cannot be retrieved again.
+5. Provide the key to the agent.
+6. Verify the stored credential is hashed, not stored in plaintext.
+7. Connect the agent using its API key.
+8. Confirm the authenticated agent appears in the dashboard.
 
 **Expected Result:**  
 The agent is successfully registered and appears in the dashboard.
@@ -714,17 +718,171 @@ The agent is successfully registered and appears in the dashboard.
 **Precondition:** PPS dashboard is available.
 
 **Steps:**
-1. Open the dashboard without logging in.
-2. Try to start a capture.
-3. Try to export a session.
-4. Log in with valid credentials.
-5. Repeat the protected operations.
+1. Open the dashboard URL in a new unauthenticated browser session.
+2. Verify that dashboard pages and protected dashboard data are not accessible before login.
+3. Try to start a capture and export a session without logging in.
+4. Verify the user is redirected to login or receives an authentication error.
+5. Log in with valid credentials.
+6. Verify the dashboard loads and authorized operations are accessible.
 
 **Expected Result:**  
-Protected operations are blocked before authentication and become available after successful authentication.
+Dashboard access and protected operations are blocked before authentication. After successful login, the authorized dashboard and operations become available.
 
 **Actual Result:** Automated tests pass: protected endpoints return 401 without a session; Operators cannot perform Admin actions (`test_auth_issue8`, `test_agent_registration`, `test_tc10_template`).  
 **Status:** Pass
+
+---
+
+
+### TC-11 — Wi-Fi Packet Capture
+
+**Requirement:** Wi-Fi capture (SRS requirement ID to be confirmed)
+**Priority:** High
+
+**Precondition:** A supported Wi-Fi adapter is available and capture permissions are configured.
+
+**Steps:**
+1. Open the capture interface selection.
+2. Select the Wi-Fi interface.
+3. Start packet capture.
+4. Generate Wi-Fi network traffic.
+5. Stop the capture and inspect the resulting capture file.
+
+**Expected Result:**
+The selected Wi-Fi interface captures supported traffic and the resulting capture is available for inspection.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-12 — BLE Scanning
+
+**Requirement:** BLE scanning (SRS requirement ID to be confirmed)
+**Priority:** High
+
+**Precondition:** A supported Bluetooth adapter is available and Bluetooth permissions are enabled.
+
+**Steps:**
+1. Open the BLE scanning option.
+2. Start BLE scanning.
+3. Make a discoverable BLE device available nearby.
+4. Observe the scan results.
+5. Stop scanning.
+
+**Expected Result:**
+The scanner discovers available BLE devices and displays the supported device information.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-13 — Custom Zeek Detections
+
+**Requirement:** FR-07 / FR-08
+**Priority:** High
+
+**Precondition:** Zeek processing is configured with custom detection rules.
+
+**Steps:**
+1. Start or import a capture containing traffic matching a configured custom detection.
+2. Run Zeek processing.
+3. Inspect the generated logs and alerts.
+4. Repeat with traffic that does not match the detection.
+
+**Expected Result:**
+Matching traffic triggers the appropriate custom detection, while unrelated traffic does not produce that detection.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-14 — Device Inventory
+
+**Requirement:** Device inventory (SRS requirement ID to be confirmed)
+**Priority:** High
+
+**Precondition:** Packet capture is running and devices are generating network traffic.
+
+**Steps:**
+1. Start packet capture.
+2. Generate traffic from multiple devices.
+3. Open the device inventory view.
+4. Inspect the discovered device entries.
+5. Refresh the inventory.
+
+**Expected Result:**
+Discovered devices are listed with the device information supported by the application.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-15 — Cross-Interface Correlation
+
+**Requirement:** Cross-interface correlation (SRS requirement ID to be confirmed)
+**Priority:** High
+
+**Precondition:** At least two supported capture interfaces are available.
+
+**Steps:**
+1. Start capture on two supported interfaces.
+2. Generate traffic that can be observed across the interfaces.
+3. Open the combined monitoring or correlation view.
+4. Inspect the correlated results.
+
+**Expected Result:**
+The application presents the supported cross-interface correlation results without incorrectly treating unrelated traffic as the same event.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-16 — Multi-Agent Dashboard View
+
+**Requirement:** FR-19 / NFR-07
+**Priority:** High
+
+**Precondition:** At least two monitoring agents are registered and connected.
+
+**Steps:**
+1. Log in to the dashboard.
+2. Connect multiple registered agents.
+3. Open the Agents or multi-agent monitoring view.
+4. Inspect the status and information for each agent.
+5. Disconnect one agent and refresh the view.
+
+**Expected Result:**
+The dashboard displays multiple agents and reflects their available connection status and monitoring information.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
+
+---
+
+### TC-17 — Export Audit Log
+
+**Requirement:** SEC-REQ-05
+**Priority:** High
+
+**Precondition:** An Admin is authenticated and at least one session export has been performed.
+
+**Steps:**
+1. Log in as an Admin.
+2. Export a session.
+3. Open the audit log export.
+4. Verify the recorded user, timestamp and export details.
+5. Log in as a non-Admin user and attempt to access the audit export.
+
+**Expected Result:**
+The export action is recorded with the available audit details. Access to the audit export is restricted to Admin users.
+
+**Actual Result:** Not executed as part of this documentation update.
+**Status:** Not Run
 
 ---
 
@@ -892,8 +1050,10 @@ Captured PCAP files and Zeek logs are encrypted at rest and cannot be read witho
 
 **Steps:**
 1. Connect the agent to the dashboard.
-2. Observe the communication protocol.
-3. Attempt to access the dashboard using plain HTTP.
+2. Verify the dashboard is accessed through an HTTPS URL.
+3. Observe the negotiated TLS protocol and certificate validation.
+4. Attempt to access the dashboard using plain HTTP.
+5. Verify HTTP is disabled or redirected securely to HTTPS, according to configuration.
 
 **Expected Result:**  
 Agent-dashboard and dashboard-browser communication uses TLS 1.2 or above and plain HTTP is disabled by default.
@@ -1018,6 +1178,13 @@ The management API binds only to the configured management address and does not 
 | SEC-REQ-04 | STC-06 |
 | SEC-REQ-05 | STC-04 |
 | SEC-REQ-06 | STC-05, TC-09 |
+| Wi-Fi capture | TC-11 |
+| BLE scanning | TC-12 |
+| FR-07 / FR-08 custom Zeek detections | TC-13 |
+| Device inventory | TC-14 |
+| Cross-interface correlation | TC-15 |
+| FR-19 / NFR-07 multi-agent view | TC-16 |
+| SEC-REQ-05 export audit log | TC-17 |
 
 ---
 

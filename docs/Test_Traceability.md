@@ -1,10 +1,10 @@
 # Test Traceability Matrix
 
-**Project:** Pocket Packet Sniffer (PPS)  
-**Prepared by:** Samhitha Alluru  
-**Test Plan ID:** PPS-TP-01  
-**Related GitHub Issue:** #7  
-**Version:** 1.0
+**Project:** Pocket Packet Sniffer (PPS)
+**Prepared by:** Samhitha Alluru
+**Test Plan ID:** PPS-TP-01
+**Related GitHub Issues:** #7, #72
+**Version:** 1.1
 
 ## 1. Purpose
 
@@ -31,6 +31,13 @@ This document maps software requirements to test cases and related GitHub issues
 | FR-18 | TC-09 — Register Monitoring Agent | Integration | #7 | Pass |
 | FR-19 | TC-09, NTC-06 | Integration / Non-Functional | #7 | Pass (TC-09); Partial (NTC-06) |
 | FR-20 / SEC-REQ-03 | TC-10 — Authentication Before Protected Operation | System | #7 | Pass |
+| Wi-Fi capture | TC-11 — Wi-Fi Packet Capture | System | #72 | Not Run |
+| BLE scanning | TC-12 — BLE Scanning | Integration | #72 | Not Run |
+| FR-07 / FR-08 | TC-13 — Custom Zeek Detections | Integration | #72 | Not Run |
+| Device inventory | TC-14 — Device Inventory | Integration / System | #72 | Not Run |
+| Cross-interface correlation | TC-15 — Cross-Interface Correlation | Integration | #72 | Not Run |
+| FR-19 / NFR-07 | TC-16 — Multi-Agent Dashboard View | Integration / System | #72 | Not Run |
+| SEC-REQ-05 | TC-17 — Export Audit Log | Security / Integration | #72 | Not Run |
 | NFR-01 | NTC-01 — Capture Performance | System | #7 | Not Run |
 | NFR-02 | NTC-02 — Long Duration Capture | System | #7 | Not Run |
 | NFR-03 | NTC-03 — Usability Test | System | #7 | Not Run |
@@ -70,7 +77,7 @@ The unit, integration and system test files are starter templates. Their existen
 
 1. Requirement-to-test mappings are based on Section 21 of the Test Plan.
 2. Test case titles are based on Section 20 of the Test Plan.
-3. The related issue reference is #7 for this traceability task; individual feature issues may need separate references.
+3. Issue #7 covers the original traceability work. Issue #72 covers the Sprint 1–2 test case documentation updates.
 4. Starter tests confirm pytest discovery and execution only, not functional feature behaviour.
 5. Keep actual test status as Not Run until the corresponding test has been executed and its expected result verified.
 6. NFR-04 requires developer unit-test evidence, as specified in the Test Plan.
