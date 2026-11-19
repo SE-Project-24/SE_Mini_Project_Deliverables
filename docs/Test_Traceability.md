@@ -44,7 +44,7 @@ This document maps software requirements to test cases and related GitHub issues
 | NFR-03 | NTC-03 — Usability Test | System | #7 | Not Run |
 | NFR-04 | Developer unit-test evidence | Unit | #7 | Pass (70% per package, enforced in CI) |
 | NFR-05 | NTC-04 — Reliability Test | System | #7 | Not Run |
-| NFR-06 | NTC-05 — Resource Usage | System | #7 | Not Run |
+| NFR-06 | NTC-05 — Resource Usage | System | #76 | Partial (replay only: 113.5 MB idle, 5.5% of one core) |
 | NFR-07 | NTC-06 — Multi-Agent Scalability | System | #75 | Pass (10 agents, refresh max 5.02 s) |
 | NFR-08 | NTC-07 — Browser Compatibility | System | #77 | Pass (Chromium, Firefox, Edge) |
 | SEC-REQ-01 | STC-01 — Encryption of Stored Data | Security | #7 | Fail (not implemented) |

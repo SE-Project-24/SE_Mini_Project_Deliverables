@@ -34,7 +34,7 @@ Results use four values:
 
 | Item | Value |
 |---|---|
-| Code version | Final Sprint 3 code: `main` after #79 to #83 (#79 coverage, #81 browser checks, #82 anomaly detector, login API tests in #83). Resource figures for NFR-06 come from the open PR #80 |
+| Code version | Final Sprint 3 code: `main` after #79 to #83 (#79 coverage, #81 browser checks, #82 anomaly detector, login API tests in #83). Resource figures for NFR-06 come from #80 (issue #76) |
 | Test machine | Windows 11 laptop, Python 3.12.3 |
 | Automated tests | pytest 9.1.1: **313 passed, 10 skipped, 0 failed** (details in the Unit Test Report, #73) |
 | Zeek | 9.0.0 (Docker image `zeek/zeek:9.0.0`). Real-Zeek tests run in the CI `zeek-detections` job on every pull request; last full local run 31 Oct 2026 (294 passed, 0 failed) |

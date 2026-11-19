@@ -999,8 +999,9 @@ The agent runs continuously for at least 4 hours without a manual restart.
 **Expected Result:**  
 RAM usage is no more than 500 MB at idle and CPU usage does not exceed one sustained CPU core during typical load.
 
-**Actual Result:** Not executed (#31).  
-**Status:** Not Run
+**Actual Result:** Issue #76 measured an offline recorder replay: peak idle worker RSS 113.54 MB; mean/peak one-second CPU samples 5.48%/17.00% of one core over 30 seconds. This excludes live acquisition and Zeek; typical office load remains unverified. See [method and raw evidence](Resource_Scalability.md).
+
+**Status:** Partial — replay resource measurements only.
 
 ---
 
@@ -1018,7 +1019,7 @@ RAM usage is no more than 500 MB at idle and CPU usage does not exceed one susta
 **Expected Result:**  
 The dashboard supports at least 10 simultaneously registered agents without the live refresh interval exceeding 10 seconds.
 
-**Actual Result:** Measured on 16 Nov 2026 with `scripts/measure_browser_refresh.py`: ten separately registered agents reported every second to one central service, and the signed-in dashboard was watched in Chromium for 60 seconds. All ten agents were shown online and the dashboard refreshed every 4.96 to 5.02 s (mean 5.00 s), within the 10 s limit. Raw result: `docs/measurements/ntc06_browser_refresh.json`. An API-level ten-agent measurement is in PR #80 (#76).
+**Actual Result:** Measured on 16 Nov 2026 with `scripts/measure_browser_refresh.py`: ten separately registered agents reported every second to one central service, and the signed-in dashboard was watched in Chromium for 60 seconds. All ten agents were shown online and the dashboard refreshed every 4.96 to 5.02 s (mean 5.00 s), within the 10 s limit. Raw result: `docs/measurements/ntc06_browser_refresh.json`. Issue #76 also ran ten separately authenticated CLI reporting processes against the API: all seven polling rounds showed ten online agents and ten sessions, and the slowest five-endpoint round took 0.0253 s (rounded up). See [method and raw evidence](Resource_Scalability.md).  
 **Status:** Pass
 
 ---
@@ -1257,9 +1258,9 @@ The browser checks in `tests/integration/test_tc32_browser_checks.py` were not p
 | Status | Test cases |
 |---|---|
 | Pass | TC-02 to TC-10, TC-12 to TC-18, NTC-06, NTC-07, STC-02, STC-03, STC-05, STC-06, STC-07 |
-| Partial | TC-01 and TC-11 (live capture on real hardware not executed), STC-04 (exports only) |
+| Partial | TC-01 and TC-11 (live capture on real hardware not executed), NTC-05 (replay only), STC-04 (exports only) |
 | Fail | STC-01 (encryption at rest not implemented) |
-| Not Run | NTC-01 to NTC-05 |
+| Not Run | NTC-01 to NTC-04 |
 
 TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14, DEV-15).
 

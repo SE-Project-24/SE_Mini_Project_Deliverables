@@ -1,0 +1,309 @@
+{
+  "utc": "2026-11-05T13:18:40.418488+00:00",
+  "platform": "Linux-7.2.11-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.8 (main, Oct  2 2026, 10:23:31) [GCC 16.2.1 20260810]",
+  "versions": {
+    "psutil": "7.2.2",
+    "scapy": "2.8.0",
+    "fastapi": "0.162.0",
+    "uvicorn": "0.54.0",
+    "httpx": "0.28.1"
+  },
+  "logical_cpus": 8,
+  "host_ram_bytes": 16493928448,
+  "base_commit": "417501a83d8fadfdca154170314616b658fa47eb",
+  "fixture_sha256": "bf5a7dc6b27ac083728e5212c45337c7f6aa443564c63eef56e2376e114341e9",
+  "limitations": [
+    "Single host, loopback HTTP, synthetic session metadata",
+    "Offline replay at <=1000 frames/s; no NIC acquisition or Zeek",
+    "API polling only; browser rendering/refresh remains unmeasured"
+  ],
+  "resource": {
+    "idle_samples": [
+      {
+        "monotonic_s": 1944.097244308,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 1.0
+      },
+      {
+        "monotonic_s": 1945.097872034,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 0.0
+      },
+      {
+        "monotonic_s": 1946.098470171,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 0.0
+      },
+      {
+        "monotonic_s": 1947.09906859,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 1.0
+      },
+      {
+        "monotonic_s": 1948.09967115,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 0.0
+      }
+    ],
+    "replay_samples": [
+      {
+        "monotonic_s": 1949.100438148,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 7.0
+      },
+      {
+        "monotonic_s": 1950.100948413,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1951.101451199,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1952.101937753,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1953.102436066,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1954.102931926,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1955.10339933,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 4.0
+      },
+      {
+        "monotonic_s": 1956.103603901,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 3.0
+      },
+      {
+        "monotonic_s": 1957.103964097,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 3.0
+      },
+      {
+        "monotonic_s": 1958.104464291,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1959.104939096,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1960.105328681,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1961.105735248,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1962.106092623,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1963.106561231,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1964.107086241,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1965.107581206,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1966.107958278,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1967.108465922,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1968.108891454,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1969.1092914,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1970.109748097,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1971.110225531,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1972.110706167,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1973.111136347,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1974.111632219,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 4.0
+      },
+      {
+        "monotonic_s": 1975.112193787,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1976.112590639,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 4.0
+      },
+      {
+        "monotonic_s": 1977.113050426,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 6.0
+      },
+      {
+        "monotonic_s": 1978.113536191,
+        "rss_bytes": 113541120,
+        "cpu_percent_one_core": 5.0
+      },
+      {
+        "monotonic_s": 1979.114018964,
+        "rss_bytes": 0,
+        "cpu_percent_one_core": 17.0
+      }
+    ],
+    "workload": {
+      "frames": 26364,
+      "elapsed_s": 30.006280349999997,
+      "pcapng_bytes": 2803452
+    }
+  },
+  "scalability": {
+    "agent_processes": 10,
+    "report_interval_s": 1,
+    "polls": [
+      {
+        "started_monotonic_s": 1985.047320053,
+        "duration_s": 0.025212757999952373,
+        "endpoint_seconds": {
+          "health": 0.00409520700009125,
+          "interfaces": 0.005060003999915352,
+          "agents": 0.005027832999985549,
+          "alerts": 0.00596468100002312,
+          "sessions": 0.004881769999883545
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 1990.072643053,
+        "duration_s": 0.019857069999943633,
+        "endpoint_seconds": {
+          "health": 0.0034816689999388473,
+          "interfaces": 0.0038217310000163707,
+          "agents": 0.00399803499999507,
+          "alerts": 0.00439421099986248,
+          "sessions": 0.0038933060000090336
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 1995.092702491,
+        "duration_s": 0.017025101999934122,
+        "endpoint_seconds": {
+          "health": 0.003606849999869155,
+          "interfaces": 0.0034710379998159624,
+          "agents": 0.003808837999940806,
+          "alerts": 0.00330018999989079,
+          "sessions": 0.002658126000142147
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 2000.1099577,
+        "duration_s": 0.017847234000100798,
+        "endpoint_seconds": {
+          "health": 0.0033081819999551954,
+          "interfaces": 0.003010689999882743,
+          "agents": 0.003887118999955419,
+          "alerts": 0.0038235540000641777,
+          "sessions": 0.003582979999919189
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 2005.127904426,
+        "duration_s": 0.01856578100000661,
+        "endpoint_seconds": {
+          "health": 0.004229395999800545,
+          "interfaces": 0.0033810360000643414,
+          "agents": 0.0038743829998111323,
+          "alerts": 0.003475256999990961,
+          "sessions": 0.0033886849998907564
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 2010.14653886,
+        "duration_s": 0.008399139999937688,
+        "endpoint_seconds": {
+          "health": 0.0017716109998673346,
+          "interfaces": 0.0014841929998965497,
+          "agents": 0.0016049159999056428,
+          "alerts": 0.0016511110000010376,
+          "sessions": 0.0017305800001850002
+        },
+        "online_agents": 10,
+        "sessions": 10
+      },
+      {
+        "started_monotonic_s": 2015.155059662,
+        "duration_s": 0.014267214000028616,
+        "endpoint_seconds": {
+          "health": 0.002428390999966723,
+          "interfaces": 0.0027554119999422255,
+          "agents": 0.0028400189999047143,
+          "alerts": 0.002972793000026286,
+          "sessions": 0.0030762930000491906
+        },
+        "online_agents": 10,
+        "sessions": 10
+      }
+    ]
+  }
+}
