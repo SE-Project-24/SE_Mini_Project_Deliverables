@@ -3,8 +3,8 @@
 ## Pocket Packet Sniffer (PPS)
 
 **Project:** PES University — Software Engineering Mini Project  
-**Document version:** 1.0  
-**Date:** 27 September 2026  
+**Document version:** 1.2  
+**Date:** 27 September 2026 (as-built notes added 19 November 2026)  
 **Requirements baseline:** [SRS.md](SRS.md), latest version per its own revision history  
 **Document ownership:** PPS project team; reviewer and approval details to be assigned by the team
 
@@ -14,9 +14,11 @@
 |---|---|---|---|
 | PPS project team | 27-Sep-2026 | Initial architecture and design specification | 1.0 |
 | Akshat Sharma | 28-Sep-2026 | Corrected baseline reference (Test Plan is present in the repo) and removed the pinned commit hash so this stops going stale on every SRS update | 1.1 |
+| Akshat Sharma | 19-Nov-2026 | Added the As-Built Status section and short as-built notes at the sections where the delivered system differs (Sprints 1 to 3). The design itself is unchanged | 1.2 |
 
 ## Contents
 
+- [As-Built Status (November 2026)](#as-built-status-november-2026)
 1. [Introduction](#1-introduction)
 2. [Design Stakeholders, Concerns, and Viewpoints](#2-design-stakeholders-concerns-and-viewpoints)
 3. [Architecture Description](#3-architecture-description)
@@ -29,6 +31,24 @@
 10. [Design Verification and Test-Plan Handoff](#10-design-verification-and-test-plan-handoff)
 11. [Design Decisions and Open Issues](#11-design-decisions-and-open-issues)
 12. [References](#12-references)
+
+## As-Built Status (November 2026)
+
+This document is the design baseline written before implementation. It has been kept as designed; the delivered system (release v1.1 plus Sprint 3) is simpler in the places below. Each difference, with its reason and impact, is recorded in [Deviations.md](Deviations.md).
+
+| SAD section | Designed | As built | Deviation |
+|---|---|---|---|
+| 3.2, 3.4, 4.8 | Unprivileged central service; capture only in a restricted agent helper | The central service starts captures itself through `CaptureManager`, so it needs capture privileges (Npcap and administrator rights on Windows) | DEV-03 |
+| 4.4, 8.3 | Pending agent plus one-use enrollment secret (10-minute expiry), then `POST /agent/enroll` | `POST /api/v1/agents` (Admin) returns the operational API key once; same key format and SHA-256 digest; revoke and re-register to rotate | DEV-13 |
+| 4.6 | Captures and Zeek logs encrypted at rest | Not implemented; files are stored unencrypted | DEV-14 (SEC-REQ-01) |
+| 4.8 | Audit of session start/stop, exports and configuration changes | Exports only, Admin-only audit view | DEV-14 (SEC-REQ-05) |
+| 6.1 | Six separately installable packages | One installable project; the five Python packages keep the same boundaries | DEV-01 |
+| 6.4 | Long-lived anomaly instance fed with live metric buckets | Anomaly check runs on each completed or imported session | DEV-15 |
+| 7.1 (SD-01) | Central records a command; the agent polls, runs the capture and acknowledges | Central starts and stops the capture directly | DEV-03 |
+| 7.2 (SD-02), 8.5 | Browser upload with a short-lived transfer grant to the agent | `pps-agent import <file>` on the agent host; same analysis pipeline | DEV-04 |
+| 8.3, 9.3 | Durable outbox with acknowledgements and retries | `pps-agent report` sends sessions and alerts, once or every `--interval` seconds; re-sending is idempotent | DEV-02 |
+| 4.3 | CSRF token | `SameSite=Strict`, HttpOnly session cookie | DEV-09 |
+| 4.5 | Certificates from a configured authority | Self-signed certificate generated on first start; agents trust it with `--cafile` | DEV-10 |
 
 ## 1. Introduction
 
@@ -185,6 +205,8 @@ Central and local stores are separate SQLite databases in the initial proposal. 
 
 ### 3.4 Deployment Diagram
 
+> **As built:** the central service also runs live capture, so it is not unprivileged (DEV-03).
+
 ```mermaid
 flowchart TB
     subgraph CLIENT["Operator / Admin device"]
@@ -325,6 +347,8 @@ Agent access assignments are explicit; new Operators receive no agent access by 
 
 ### 4.4 Agent Enrollment and Credential Lifecycle
 
+> **As built:** there is no separate enrollment step. `POST /api/v1/agents` (Admin only) returns the operational key once; the key format, SHA-256 digest storage, Bearer authentication and revocation match this section (DEV-13).
+
 **Proposed choice: per-agent API keys over verified TLS** (AD-07). This selects one option already allowed by FR-18/SEC-REQ-06; client certificates remain an alternative if the team requires them.
 
 1. An authenticated Admin creates a pending agent record and obtains a one-use enrollment secret with a proposed ten-minute expiry. The enrollment secret is bound to that pending identity.
@@ -348,6 +372,8 @@ The management listener binds to one explicitly configured address. Wildcard bin
 For a remote agent, the central service cannot independently prove the agent's physical interface topology. Each agent enforces its local configuration and reports interface identities/capabilities. Deployments use a dedicated management interface or network path; a process that must send control traffic on the same interface it promises to use passively does not satisfy the intended isolation. Operators cannot override this check through a capture request. OI-06 remains a deployment/SRS review point.
 
 ### 4.6 Artifact Encryption and Key Lifecycle
+
+> **As built:** not implemented. Captures and Zeek logs are stored unencrypted; STC-01 is recorded as Fail (DEV-14).
 
 **Proposed mechanism:** AES-256-GCM authenticated encryption using a maintained cryptographic library, with envelope encryption as described in OWASP's storage guidance [R4]. The Operator supplies an artifact passphrase locally on the owning agent. This passphrase is separate from the dashboard password and is never sent to or persisted by the central service.
 
@@ -495,6 +521,8 @@ The mapping includes all 20 functional requirements, eight nonfunctional require
 
 ### 6.1 Package Boundaries and Internal Contracts
 
+> **As built:** one installable project (`pyproject.toml`) containing `pps_central`, `pps_agent`, `pps_capture`, `pps_analysis` and `pps_contracts`; the UI is a static page inside `pps_central` (DEV-01).
+
 The following are proposed independently installable major packages, with a common versioned schema library. One host may run several packages. A package is not required to become a separately network-addressable microservice.
 
 | Package | Components | Execution and contract |
@@ -595,6 +623,8 @@ The agent transactionally reserves an interface before starting; a partial uniqu
 
 ### 6.4 Observation, Time, and Detector Design
 
+> **As built:** the anomaly detector (`src/pps_analysis/anomaly.py`) runs after Zeek on each completed or imported session, not continuously (DEV-15). The recorder uses `time.perf_counter_ns()` for timestamps (DEV-08).
+
 **Normalized observation:** `{session_id, interface_id, event_time_utc, monotonic_elapsed_ns?, timestamp_origin, clock_quality, address_type, source_address?, destination_address?, protocol, length_bytes, evidence}`. Fields not meaningful to a link type are null rather than invented. Length means captured frame bytes; export manifests separately record original length and truncation where available. Encrypted Wi-Fi payloads may not reveal application protocols.
 
 Live frames preserve capture-source UTC timestamps when available, plus a local monotonic receive offset. PCAPNG encodes epoch-based packet times; imported records retain original timestamp resolution and have no fabricated monotonic time. An offset/synchronization status describes clock quality. Neither nanosecond fields nor clock resolution proves FR-04's 1 ms accuracy. Cross-agent event ordering is uncertain where clock quality is insufficient; OI-03 remains open.
@@ -638,6 +668,8 @@ Views adapt to 360 px: stacked cards, accessible status text, scrollable tables 
 The Mermaid sequence diagrams use actors, lifelines, calls/returns, and alternative/loop fragments [R5]. Messages correspond to the contracts in Section 8. All flows assume configured trusted HTTPS origins; authorization and prerequisite failures are explicit.
 
 ### 7.1 SD-01 — Authenticated Live Capture Start and Stop
+
+> **As built:** the central service starts and stops the capture directly through `CaptureManager`; there is no command record or agent polling (DEV-03).
 
 **Preconditions:** user logged in; assigned agent enrolled, locally unlocked, and supports the selected interface. **Success:** capture closes durably; final analysis is queued; UI distinguishes capture completion from analysis.
 
@@ -698,6 +730,8 @@ sequenceDiagram
 Post-acceptance helper/write failure follows Section 9 and reports `FAILED` or `INTERRUPTED`; it does not emit the successful closure messages shown in the main path. A repeated HTTP request returns the original command, and a repeated delivered command returns its persisted result.
 
 ### 7.2 SD-02 — Offline Import, Analysis, and Alert Reporting
+
+> **As built:** the file is imported on the agent host with `pps-agent import`, and results reach central through `pps-agent report` (DEV-04, DEV-02).
 
 **Preconditions:** authorized user; reachable agent transfer origin; locally unlocked agent. **Success:** validated import is sealed, applicable analysis finishes, and results appear with agent/session provenance.
 
@@ -841,6 +875,8 @@ Successful creation returns `201`; accepted asynchronous work returns `202` with
 Local user provisioning/password resets use protected administrative workflows; APIs never return stored password hashes. Agent origin changes require Admin policy update and allowlist validation. The central service does not fetch arbitrary user-supplied URLs, preventing transfer setup from becoming a general network proxy.
 
 ### 8.3 Agent-to-Central Operations
+
+> **As built:** implemented agent endpoints are `POST /api/v1/agent/heartbeat` and `POST /api/v1/agent/reports`, both with `Authorization: Bearer <api-key>`. There is no `/agent/enroll` (DEV-13).
 
 | Method and route | Contract | Outcome |
 |---|---|---|

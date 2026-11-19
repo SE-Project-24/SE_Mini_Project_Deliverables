@@ -4,10 +4,20 @@
 **Project:** Software Engineering Mini Project - Project 24  
 **Project Title:** Pocket Packet Sniffer (PPS)  
 **Document:** Software Test Plan  
-**Version:** 1.0  
+**Version:** 1.4  
 **Prepared by:** Samhitha Alluru  
 **Team:** Samhitha,Akshat Sharma, Aiman Nawab, Akshay V 
-**Date:** 27 September 2026  
+**Date:** 27 September 2026 (last updated 19 November 2026)
+
+## Revision History
+
+| Name | Date | Reason For Changes | Version | Reference |
+|---|---|---|---|---|
+| Samhitha Alluru | 27-Sep-2026 | Initial test plan: 23 test cases, security validation (5.1), traceability | 1.0 | commit `aab0987` |
+| Samhitha Alluru | 22-Oct-2026 | Sprint 1 test evidence and automated test cases | 1.1 | PR #40 |
+| Akshat Sharma | 31-Oct-2026 | Results after the Sprint 2 freeze; execution summary | 1.2 | PR #70 |
+| Samhitha Alluru | 17-Nov-2026 | Added TC-11 to TC-17 for features built in Sprints 1 and 2 | 1.3 | PR #84 |
+| Akshat Sharma | 19-Nov-2026 | Sprint 3 results; TC-18 and STC-07; NTC-05 and NTC-06 measurements (PR #80, Aiman Nawab); remaining tasks and approvals updated | 1.4 | PR #86, #80 and this update |
 
 ---
 
@@ -375,20 +385,21 @@ The IEEE reference also identifies test plans, test cases, test outputs, error l
 
 # 12. Remaining Test Tasks
 
-The following tasks remain to be completed during implementation and testing:
+Status of the testing tasks at the end of Sprint 3 (19 Nov 2026):
 
 | Task | Responsible Person | Status |
 |---|---|---|
-| Review SRS requirements for testability | Samhitha | Completed |
-| Prepare Test Plan | Samhitha | In Progress |
-| Prepare functional test cases | Samhitha | In Progress |
-| Prepare non-functional test cases | Samhitha | In Progress |
-| Prepare security test cases | Samhitha | In Progress |
-| Execute test cases after working build is available | Samhitha + Team | Pending |
-| Record defects | Samhitha | Pending |
-| Fix reported defects | Developers | Pending |
-| Perform regression testing | Samhitha + Developers | Pending |
-| Update final test results | Samhitha | Pending |
+| Review SRS requirements for testability | Samhitha | Completed (27 Sep) |
+| Prepare Test Plan | Samhitha | Completed (27 Sep; updated in #40, #70, #84, #86) |
+| Prepare functional test cases | Samhitha | Completed (TC-01 to TC-18) |
+| Prepare non-functional test cases | Samhitha | Completed (NTC-01 to NTC-07) |
+| Prepare security test cases | Samhitha | Completed (STC-01 to STC-07) |
+| Execute test cases after working build is available | Samhitha + Team | Completed for automated, browser and measurement tests (see Section 22). NTC-01, NTC-02 and NTC-04 not run (no traffic generator or long-run setup) |
+| Run the usability study (NTC-03) with three first-time users | Aiman | In progress (#77) |
+| Record defects | Samhitha + Team | Completed (#43, #51, #53; `docs/Issue_16_Bug_Report_Drafts.md`) |
+| Fix reported defects | Developers | Completed (#47, #52, #54; #53 closed as a duplicate of #51) |
+| Perform regression testing | Samhitha + Developers | Completed: CI runs the full suite on every pull request |
+| Update final test results | Samhitha + Akshat | Completed (#70, #84, #85, #86) |
 
 ---
 
@@ -481,11 +492,11 @@ If the working build is delayed, the test execution schedule will also move acco
 
 # 18. Approvals
 
-The Test Plan will be reviewed by the project team before final submission.
+The Test Plan was reviewed by the project team through pull requests before final submission.
 
 | Role | Name | Approval |
 |---|---|---|
-| Team Leader | Akshat Sharma | Pending |
+| Team Leader | Akshat Sharma | Approved (19 Nov 2026) |
 | Developer | Aiman Nawab | Pending |
 | Developer | Akshay V | Pending |
 | Tester | Samhitha Alluru | Prepared |
