@@ -1,13 +1,5 @@
-"""Run Zeek on a completed capture session and store the results with it (FR-07, SAD A-05).
 
-Layout under the agent's results root:
-
-    <results_root>/<session_id>/zeek/*.log        Zeek output
-    <results_root>/<session_id>/analysis.json     status, logs, alerts
-
-Analyzer failure is recorded here with a stable error code and never changes
-the capture session's own outcome.
-"""
+"""Run Zeek on a completed capture session and store its results."""
 
 import json
 import subprocess
@@ -18,12 +10,12 @@ from pathlib import Path
 
 from scapy.error import Scapy_Exception
 
+from pps_agent.encryption import decrypted_tempfile
 from pps_analysis.anomaly import AnomalyConfig, detect_anomalies
 from pps_analysis.traffic import extract_traffic_from_pcap
 from pps_analysis.zeek_runner import ZeekUnavailableError, run_zeek
 from pps_contracts.alerts import SOURCE_ZEEK, Alert
 
-# Zeek only writes a log when it has entries, so missing ones are reported, not fatal.
 EXPECTED_LOGS = ("conn", "dns", "http", "notice")
 RESULT_FILE = "analysis.json"
 
@@ -81,7 +73,7 @@ class AnalysisResult:
 
 
 def parse_notices(notice_log: Path, agent_id: str, session_id: str) -> list[Alert]:
-    """Convert Zeek notice.log (JSON lines) into source-labelled alerts."""
+    """Convert Zeek notice.log JSON lines into source-labelled alerts."""
     alerts = []
     for line in notice_log.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -103,43 +95,113 @@ def parse_notices(notice_log: Path, agent_id: str, session_id: str) -> list[Aler
 def analyze_capture(
     pcap: Path, session_id: str, agent_id: str, results_root: Path, runner=run_zeek
 ) -> AnalysisResult:
-    """Analyse one closed capture file and persist the result next to its logs."""
+    """Decrypt temporarily for analysis; keep the stored capture encrypted."""
+    pcap = Path(pcap)
     session_dir = Path(results_root) / session_id
     zeek_dir = session_dir / "zeek"
 
-    def finish(status, error=None, detail="", logs=(), alerts=()) -> AnalysisResult:
+    def finish(status, error=None, detail="", logs=(), alerts=()):
         found = sorted(logs)
         result = AnalysisResult(
-            session_id=session_id, agent_id=agent_id, status=status,
-            finished_at=datetime.now(UTC), logs=found,
+            session_id=session_id,
+            agent_id=agent_id,
+            status=status,
+            finished_at=datetime.now(UTC),
+            logs=found,
             missing_logs=[n for n in EXPECTED_LOGS if n not in found],
-            alerts=list(alerts), error=error, detail=detail,
+            alerts=list(alerts),
+            error=error,
+            detail=detail,
         )
         session_dir.mkdir(parents=True, exist_ok=True)
-        (session_dir / RESULT_FILE).write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+        (session_dir / RESULT_FILE).write_text(
+            json.dumps(result.to_dict(), indent=2),
+            encoding="utf-8",
+        )
         return result
 
     try:
-        zeek = runner(Path(pcap), zeek_dir)
+        if pcap.name.endswith(".enc"):
+            with decrypted_tempfile(pcap) as plain_pcap:
+                zeek = runner(plain_pcap, zeek_dir)
+                if not zeek.ok:
+                    return finish(
+                        AnalysisStatus.FAILED,
+                        AnalysisError.ZEEK_FAILED,
+                        zeek.stderr.strip()[-2000:],
+                        logs=zeek.logs,
+                    )
+                alerts = (
+                    parse_notices(zeek.logs["notice"], agent_id, session_id)
+                    if "notice" in zeek.logs else []
+                )
+                detail = ""
+                try:
+                    records = extract_traffic_from_pcap(
+                        plain_pcap, session_id, agent_id
+                    )
+                    alerts += detect_anomalies(
+                        records, agent_id, session_id, AnomalyConfig.from_env()
+                    )
+                except (OSError, ValueError, Scapy_Exception) as exc:
+                    detail = f"anomaly detection skipped: {exc}"
+                return finish(
+                    AnalysisStatus.SUCCEEDED,
+                    logs=zeek.logs,
+                    alerts=alerts,
+                    detail=detail,
+                )
+
+        zeek = runner(pcap, zeek_dir)
+
     except FileNotFoundError:
-        return finish(AnalysisStatus.FAILED, AnalysisError.CAPTURE_MISSING, f"capture not found: {pcap}")
+        return finish(
+            AnalysisStatus.FAILED,
+            AnalysisError.CAPTURE_MISSING,
+            f"capture not found: {pcap}",
+        )
     except ZeekUnavailableError as exc:
-        return finish(AnalysisStatus.FAILED, AnalysisError.ZEEK_UNAVAILABLE, str(exc))
+        return finish(
+            AnalysisStatus.FAILED,
+            AnalysisError.ZEEK_UNAVAILABLE,
+            str(exc),
+        )
+    except RuntimeError as exc:
+        return finish(AnalysisStatus.FAILED, detail=str(exc))
     except subprocess.TimeoutExpired:
-        return finish(AnalysisStatus.FAILED, AnalysisError.TIMEOUT, "zeek timed out")
+        return finish(
+            AnalysisStatus.FAILED,
+            AnalysisError.TIMEOUT,
+            "zeek timed out",
+        )
 
     if not zeek.ok:
-        return finish(AnalysisStatus.FAILED, AnalysisError.ZEEK_FAILED, zeek.stderr.strip()[-2000:],
-                      logs=zeek.logs)
-    alerts = parse_notices(zeek.logs["notice"], agent_id, session_id) if "notice" in zeek.logs else []
+        return finish(
+            AnalysisStatus.FAILED,
+            AnalysisError.ZEEK_FAILED,
+            zeek.stderr.strip()[-2000:],
+            logs=zeek.logs,
+        )
+
+    alerts = (
+        parse_notices(zeek.logs["notice"], agent_id, session_id)
+        if "notice" in zeek.logs else []
+    )
     detail = ""
     try:
         records = extract_traffic_from_pcap(pcap, session_id, agent_id)
-        alerts += detect_anomalies(records, agent_id, session_id, AnomalyConfig.from_env())
+        alerts += detect_anomalies(
+            records, agent_id, session_id, AnomalyConfig.from_env()
+        )
     except (OSError, ValueError, Scapy_Exception) as exc:
-        # The anomaly check is extra to Zeek; its failure must not fail the analysis.
         detail = f"anomaly detection skipped: {exc}"
-    return finish(AnalysisStatus.SUCCEEDED, logs=zeek.logs, alerts=alerts, detail=detail)
+
+    return finish(
+        AnalysisStatus.SUCCEEDED,
+        logs=zeek.logs,
+        alerts=alerts,
+        detail=detail,
+    )
 
 
 def load_result(results_root: Path, session_id: str) -> AnalysisResult | None:
