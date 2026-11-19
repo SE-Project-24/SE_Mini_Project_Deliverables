@@ -74,8 +74,11 @@ measurement dependency versions. Summary numbers are recorded below. This is a s
   counts, with any console/network errors. Verify every interval <=10 seconds.
   Repeat across machines if a distributed deployment claim is needed.
 
-The outstanding checks are why the accompanying PR is a draft; the card should
-stay In progress until the complete evidence has been reviewed.
+Status (19 Nov 2026): this work was merged in PR #80, which closed #76. The
+browser-visible refresh with ten agents was measured separately for NTC-06
+(`scripts/measure_browser_refresh.py`, refresh every 4.96 to 5.02 s; see the Test
+Plan). Live office-load capture for NTC-05 remains unmeasured, so NFR-06 is
+recorded as partly met.
 
 ## Results — 2026-11-05T13:18:40.418488+00:00
 

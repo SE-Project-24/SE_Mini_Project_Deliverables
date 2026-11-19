@@ -2,7 +2,7 @@
 
 ## for Pocket Packet Sniffer
 
-Version 1.3 approved
+Version 1.4 approved
 
 Prepared by Akshat Sharma, Aiman Nawab, Akshay V, Samhitha
 
@@ -66,6 +66,7 @@ PES University — Software Engineering Mini Project
 | Samhitha | 27-Sep-2026 | Reviewed non-functional requirements to improve measurability and testability| 1.1 |
 | Akshat Sharma | 28-Sep-2026 | Synced title version with this table; checked cross-document consistency against Test Plan and Architecture spec | 1.2 |
 | Akshat Sharma | 19-Nov-2026 | Final update after Sprints 1 to 3: closed the Appendix C items, added an implementation status note pointing to the Deviations log and System Validation Report. Requirement text unchanged | 1.3 |
+| Akshat Sharma | 20-Nov-2026 | Added the use case diagram in standard UML notation (Appendix B.1); the Mermaid version is kept as a text copy of the same model | 1.4 |
 
 ---
 
@@ -421,6 +422,16 @@ Nothing beyond what's already covered — no extra database, i18n, or legal requ
 
 ## Appendix B: Analysis Models
 
+### B.1 Use Case Diagram (UML)
+
+![PPS use case diagram: Operator and Admin actors, ten use cases inside the Pocket Packet Sniffer system boundary, with Start Capture Session, Import PCAP File, Export Capture Session and Register Monitoring Agent including Authenticate](diagrams/use_case_diagram.svg)
+
+The Operator starts and stops capture sessions, imports PCAP files, views the live dashboard and alerts, filters traffic and exports sessions. The Admin registers monitoring agents and manages user accounts. Both actors authenticate; starting a capture, importing, exporting and registering an agent each include Authenticate (FR-20, SEC-REQ-03).
+
+### B.2 Use Case Model (text version)
+
+The same model in Mermaid, so it can be edited and reviewed as text:
+
 ```mermaid
 flowchart LR
     Operator([Operator])
@@ -457,6 +468,8 @@ flowchart LR
     UC7 -. includes .-> UC1
     UC9 -. includes .-> UC1
 ```
+
+### B.3 Use Case Description: Register Monitoring Agent
 
 | Field | Description |
 |---|---|
