@@ -26,7 +26,7 @@ Branch coverage for the same run is reported separately in [Branch_Coverage_Repo
 | Item | Value |
 |---|---|
 | Code measured | Everything under `src/` (33 modules in 5 packages); tests are not counted |
-| Code version | Final Sprint 3 code: `main` (`417501a`) with #74, #77, #78, #80 and the new login API tests merged in (branch `docs/sprint3-test-reports`, commit `95d6989`) |
+| Code version | Final Sprint 3 code: `main` at `3bb36a0` (after #79 to #85). Re-run on 19 Nov 2026 with the same result |
 | Tools | pytest 9.1.1, pytest-cov, coverage.py 7.16.2 |
 | Environment | Windows 11, Python 3.12.3 |
 | Command | `pytest --cov` (settings in `pyproject.toml`: `source = ["src"]`, `branch = true`) |

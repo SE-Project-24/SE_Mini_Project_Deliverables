@@ -31,7 +31,7 @@ Branch coverage was switched on for the project in this sprint by adding `branch
 | Item | Value |
 |---|---|
 | Code measured | Everything under `src/` (33 modules) |
-| Code version | Final Sprint 3 code (branch `docs/sprint3-test-reports`, commit `95d6989`) |
+| Code version | Final Sprint 3 code: `main` at `3bb36a0` (after #79 to #85) |
 | Tools | pytest 9.1.1, pytest-cov, coverage.py 7.16.2 |
 | Environment | Windows 11, Python 3.12.3 |
 | Command | `pytest --cov` |
