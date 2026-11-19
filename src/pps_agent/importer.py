@@ -1,15 +1,13 @@
-"""Import an existing PCAP/PCAPNG file as a completed session (FR-06, SAD A-02).
 
-The upload is validated, copied into the agent's own results directory and then
-analysed exactly like a finished live capture, so both paths share one pipeline.
-"""
+"""Import a PCAP/PCAPNG file into encrypted session storage."""
 
-import shutil
+import struct
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from pps_agent.analysis import analyze_completed_session
+from pps_agent.encryption import EncryptedWriter
 from pps_agent.session import Session
 from pps_agent.session_store import SessionStore
 from pps_analysis.session_analysis import AnalysisResult, analyze_capture
@@ -17,16 +15,17 @@ from pps_analysis.session_analysis import AnalysisResult, analyze_capture
 ALLOWED_SUFFIXES = (".pcap", ".pcapng")
 IMPORT_INTERFACE = "import"
 
-# Leading magic numbers: classic pcap (both byte orders, micro/nanosecond) and pcapng.
 PCAP_MAGICS = (
-    bytes.fromhex("d4c3b2a1"), bytes.fromhex("a1b2c3d4"),
-    bytes.fromhex("4d3cb2a1"), bytes.fromhex("a1b23c4d"),
+    bytes.fromhex("d4c3b2a1"),
+    bytes.fromhex("a1b2c3d4"),
+    bytes.fromhex("4d3cb2a1"),
+    bytes.fromhex("a1b23c4d"),
 )
 PCAPNG_MAGIC = bytes.fromhex("0a0d0d0a")
 
 
 class InvalidCaptureFileError(ValueError):
-    """The file is not an acceptable .pcap/.pcapng capture."""
+    """The file is not an acceptable PCAP/PCAPNG capture."""
 
 
 def validate_capture_file(path: Path) -> None:
@@ -39,9 +38,15 @@ def validate_capture_file(path: Path) -> None:
         raise InvalidCaptureFileError(f"file not found: {path}")
     with path.open("rb") as handle:
         magic = handle.read(4)
-    valid = (magic == PCAPNG_MAGIC) if path.suffix.lower() == ".pcapng" else (magic in PCAP_MAGICS)
+    valid = (
+        magic == PCAPNG_MAGIC
+        if path.suffix.lower() == ".pcapng"
+        else magic in PCAP_MAGICS
+    )
     if not valid:
-        raise InvalidCaptureFileError(f"{path.name} is not a valid {path.suffix.lower()} capture")
+        raise InvalidCaptureFileError(
+            f"{path.name} is not a valid {path.suffix.lower()} capture"
+        )
 
 
 def import_pcap(
@@ -51,15 +56,21 @@ def import_pcap(
     analyze=analyze_capture,
     session_store: SessionStore | None = None,
 ) -> tuple[Session, AnalysisResult]:
-    """Create a completed session from ``source`` and run it through analysis."""
+    """Validate, encrypt, store and analyse an imported capture."""
     source = Path(source)
     validate_capture_file(source)
 
     session_id = uuid4()
     session_dir = Path(results_root) / str(session_id)
     session_dir.mkdir(parents=True)
-    capture = session_dir / f"capture{source.suffix.lower()}"
-    shutil.copyfile(source, capture)
+    capture = session_dir / f"capture{source.suffix.lower()}.enc"
+
+    with source.open("rb") as original, EncryptedWriter(capture) as encrypted:
+        while True:
+            chunk = original.read(1024 * 1024)
+            if not chunk:
+                break
+            encrypted.write(chunk)
 
     now = datetime.now(UTC)
     session = Session(
@@ -80,4 +91,6 @@ def import_pcap(
         finally:
             store.close()
 
-    return session, analyze_completed_session(session, agent_id, results_root, analyze)
+    return session, analyze_completed_session(
+        session, agent_id, results_root, analyze
+    )
