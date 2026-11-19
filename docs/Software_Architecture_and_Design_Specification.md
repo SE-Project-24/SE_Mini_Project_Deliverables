@@ -6,7 +6,7 @@
 **Document version:** 1.2  
 **Date:** 27 September 2026 (as-built notes added 19 November 2026)  
 **Requirements baseline:** [SRS.md](SRS.md), latest version per its own revision history  
-**Document ownership:** PPS project team; reviewer and approval details to be assigned by the team
+**Document ownership:** PPS project team. Author: Aiman Nawab; reviewed through pull requests by the team
 
 ## Revision History
 
@@ -56,7 +56,7 @@ This document is the design baseline written before implementation. It has been 
 
 This document describes the proposed architecture and detailed software design of Pocket Packet Sniffer. It translates the SRS into component responsibilities, deployment boundaries, interfaces, security controls, and runtime behavior that developers can implement and the companion Test Plan can verify.
 
-The repository contains no PPS implementation yet — only requirements, this design, and the companion Test Plan. Statements in this document describe intended behavior, not implemented or tested functionality. Design proposals remain subject to team review.
+This design was written before implementation (September 2026), so its statements describe the intended behavior. The system has since been built and tested; where the build differs from this design, see the As-Built Status section above and [Deviations.md](Deviations.md).
 
 ### 1.2 Standards Basis and Organization
 
@@ -623,7 +623,7 @@ The agent transactionally reserves an interface before starting; a partial uniqu
 
 ### 6.4 Observation, Time, and Detector Design
 
-> **As built:** the anomaly detector (`src/pps_analysis/anomaly.py`) runs after Zeek on each completed or imported session, not continuously (DEV-15). The recorder uses `time.perf_counter_ns()` for timestamps (DEV-08).
+> **As built:** the anomaly detector (`src/pps_analysis/anomaly.py`) runs after Zeek on each completed or imported session, not continuously (DEV-15). It uses 10-second buckets per (host, protocol), a window of the previous 30 buckets and a 3 standard deviation threshold, all configurable, instead of the 1-second buckets and 60-bucket window proposed in AD-11. The recorder uses `time.perf_counter_ns()` for timestamps (DEV-08).
 
 **Normalized observation:** `{session_id, interface_id, event_time_utc, monotonic_elapsed_ns?, timestamp_origin, clock_quality, address_type, source_address?, destination_address?, protocol, length_bytes, evidence}`. Fields not meaningful to a link type are null rather than invented. Length means captured frame bytes; export manifests separately record original length and truncation where available. Encrypted Wi-Fi payloads may not reveal application protocols.
 
