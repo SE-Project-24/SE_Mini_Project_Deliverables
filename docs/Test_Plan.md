@@ -395,7 +395,7 @@ Status of the testing tasks at the end of Sprint 3 (19 Nov 2026):
 | Prepare non-functional test cases | Samhitha | Completed (NTC-01 to NTC-07) |
 | Prepare security test cases | Samhitha | Completed (STC-01 to STC-07) |
 | Execute test cases after working build is available | Samhitha + Team | Completed for automated, browser and measurement tests (see Section 22). NTC-01, NTC-02 and NTC-04 not run (no traffic generator or long-run setup) |
-| Run the usability study (NTC-03) with three first-time users | Aiman | In progress (#77) |
+| Run the usability study (NTC-03) with three first-time users | Aiman | Completed 19 Nov (#77, PR #88) |
 | Record defects | Samhitha + Team | Completed (#43, #51, #53; `docs/Issue_16_Bug_Report_Drafts.md`) |
 | Fix reported defects | Developers | Completed (#47, #52, #54; #53 closed as a duplicate of #51) |
 | Perform regression testing | Samhitha + Developers | Completed: CI runs the full suite on every pull request |
@@ -972,8 +972,8 @@ The agent supports at least 8 hours of continuous capture at typical office load
 **Expected Result:**  
 The first-time Operator completes the task within 5 minutes without requiring documentation.
 
-**Actual Result:** The usability study with three first-time users was not carried out.  
-**Status:** Not Run
+**Actual Result:** Run on 19 Nov 2026 by Aiman Nawab with three first-time users of PPS (all had used Wireshark or a similar tool). Each was given the sign-in details, the sample capture and the import command, and asked to get the capture into the tool and find what the dashboard reports. All three completed the task within 5 minutes: 2:50, 4:20 and 3:39. Points of friction: the certificate warning, quoting a path with a space in PowerShell, and no clear sign on the dashboard that an import had worked. Details in `docs/reports/Usability_Test_Sheet.md` (#77, PR #88).  
+**Status:** Pass (3 of 3 within 5 minutes; at least 2 of 3 required)
 
 ---
 
@@ -1268,10 +1268,10 @@ The browser checks in `tests/integration/test_tc32_browser_checks.py` were not p
 
 | Status | Test cases |
 |---|---|
-| Pass | TC-02 to TC-10, TC-12 to TC-18, NTC-06, NTC-07, STC-02, STC-03, STC-05, STC-06, STC-07 |
+| Pass | TC-02 to TC-10, TC-12 to TC-18, NTC-03, NTC-06, NTC-07, STC-02, STC-03, STC-05, STC-06, STC-07 |
 | Partial | TC-01 and TC-11 (live capture on real hardware not executed), NTC-05 (replay only), STC-04 (exports only) |
 | Fail | STC-01 (encryption at rest not implemented) |
-| Not Run | NTC-01 to NTC-04 |
+| Not Run | NTC-01, NTC-02, NTC-04 |
 
 TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14, DEV-15).
 
@@ -1281,4 +1281,4 @@ TC-08 passed against work merged after the Sprint 2 freeze. Requirements not del
 
 **Actual result:** 313 passed, 10 skipped, 0 failed. The 9 real-Zeek tests are skipped locally and run in the CI `zeek-detections` job; the other skipped test needs an unprivileged Linux user. Statement coverage 95.1%, branch coverage 86.7% (see `docs/reports/Code_Coverage_Report.md` and `Branch_Coverage_Report.md`). Unit-test results by module are in `docs/reports/Unit_Test_Report.md` (#73).
 
-The browser checks (NTC-07) ran in the CI `browser-checks` job, and the ten-agent refresh measurement (NTC-06) was run with `scripts/measure_browser_refresh.py`. NTC-03 (usability study with three first-time users) is still to be run (#77); the task sheet is in `docs/reports/Usability_Test_Sheet.md`.
+The browser checks (NTC-07) ran in the CI `browser-checks` job, and the ten-agent refresh measurement (NTC-06) was run with `scripts/measure_browser_refresh.py`. NTC-03 (usability study) was run on 19 Nov with three first-time users, all within 5 minutes (`docs/reports/Usability_Test_Sheet.md`).

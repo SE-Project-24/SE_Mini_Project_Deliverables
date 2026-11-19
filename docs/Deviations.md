@@ -166,7 +166,7 @@ Not delivered by the freeze on 30 Oct 2026:
 | NFR-07: 10 agents, refresh ≤ 10 s | #76, #75 | Met. Ten agents reporting every second; the dashboard refreshed every 5.0 s in a real browser. |
 | NFR-08: browsers at 360 px and above | #77 | Met. The browser checks now sign in first, and pass in Chromium, Firefox and Edge; CI runs them on every pull request. |
 | NFR-06: resource usage | #76 | Partly met: 113.5 MB idle and 5.5% of one core while replaying a capture. Live capture with Zeek was not measured. |
-| NFR-03: usability study | #77 | Not run yet; the task sheet is in `docs/reports/Usability_Test_Sheet.md`. |
+| NFR-03: usability study | #77 | Met. Three first-time users all completed the task within 5 minutes (19 Nov, `docs/reports/Usability_Test_Sheet.md`). |
 
 Still not delivered at the end of Sprint 3: SEC-REQ-01 (encryption at rest), the rest of SEC-REQ-05 (auditing session start/stop and configuration changes), and the long-running measurements NFR-01, NFR-02 and NFR-05. The [System Validation Report](reports/System_Validation_Report.md) gives the result for every requirement.
 

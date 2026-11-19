@@ -24,11 +24,11 @@ Results use four values:
 | Category | Total | Met | Partly met | Not met | Not tested |
 |---|---:|---:|---:|---:|---:|
 | Functional (FR-01 to FR-20) | 20 | 18 | 2 | 0 | 0 |
-| Non-functional (NFR-01 to NFR-08) | 8 | 3 | 1 | 0 | 4 |
+| Non-functional (NFR-01 to NFR-08) | 8 | 4 | 1 | 0 | 3 |
 | Security (SEC-REQ-01 to SEC-REQ-06) | 6 | 4 | 1 | 1 | 0 |
-| **Total** | **34** | **25** | **4** | **1** | **4** |
+| **Total** | **34** | **26** | **4** | **1** | **3** |
 
-**All 20 functional requirements are implemented**, 18 of them fully validated. The one requirement **not met** is SEC-REQ-01 (encryption at rest), which was not built. The four untested requirements are the long-running performance and reliability measurements (NFR-01, NFR-02, NFR-05) and the usability study (NFR-03), which needs participants.
+**All 20 functional requirements are implemented**, 18 of them fully validated. The one requirement **not met** is SEC-REQ-01 (encryption at rest), which was not built. The three untested requirements are the long-running performance and reliability measurements (NFR-01, NFR-02, NFR-05). The usability study (NFR-03) was run on 19 Nov and met.
 
 ## 3. Test environment
 
@@ -75,7 +75,7 @@ Live packet capture on a real network interface needs administrator rights and N
 |---|---|---|---|---|
 | NFR-01 | 50 Mbps for 10 minutes with ≤ 1% frame loss | NTC-01 | Not measured: needs live capture with administrator rights and a traffic generator | **Not tested** |
 | NFR-02 | 8 hours of capture within a 64 GB budget | NTC-02 | Not measured | **Not tested** |
-| NFR-03 | 2 of 3 first-time users get a session running within 5 minutes | NTC-03 | Task sheet ready ([Usability_Test_Sheet.md](Usability_Test_Sheet.md)); no participants yet | **Not tested** |
+| NFR-03 | 2 of 3 first-time users get a session running within 5 minutes | NTC-03 | Three first-time users on 19 Nov; all completed the task within 5 minutes (2:50, 4:20, 3:39) ([Usability_Test_Sheet.md](Usability_Test_Sheet.md), #77) | **Met** |
 | NFR-04 | ≥ 70% statement coverage per component | Unit tests | Statement 95.1% overall; every package 92.5% to 100% ([Code_Coverage_Report.md](Code_Coverage_Report.md)); enforced in CI | **Met** |
 | NFR-05 | Run unattended for 4 hours | NTC-04 | Not measured | **Not tested** |
 | NFR-06 | ≤ 500 MB RAM idle, ≤ 1 core under typical load | NTC-05 | 113.5 MB peak idle; 5.5% mean / 17% peak of one core while replaying a capture through the recorder (measured by Aiman in #76, `docs/Resource_Scalability.md`) | **Partly met**: within target for the replay workload; live capture with Zeek not measured |
@@ -121,4 +121,4 @@ Not met or not tested:
 
 - **SEC-REQ-01**, encryption at rest, was not built.
 - **NFR-01, NFR-02 and NFR-05** need long live-capture runs and were not carried out.
-- **NFR-03** is ready to run as soon as three first-time users are available; the result will be added to this report and the Test Plan.
+- **NFR-03** was tested after the first version of this report (19 Nov) and is met. Usability findings for future work: explain the self-signed certificate warning, accept paths with spaces more gracefully in the import command, and show on the dashboard when an import has finished.
