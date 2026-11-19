@@ -736,7 +736,7 @@ Dashboard access and protected operations are blocked before authentication. Aft
 
 ### TC-11 — Wi-Fi Packet Capture
 
-**Requirement:** Wi-Fi capture (SRS requirement ID to be confirmed)
+**Requirement:** FR-01
 **Priority:** High
 
 **Precondition:** A supported Wi-Fi adapter is available and capture permissions are configured.
@@ -751,14 +751,14 @@ Dashboard access and protected operations are blocked before authentication. Aft
 **Expected Result:**
 The selected Wi-Fi interface captures supported traffic and the resulting capture is available for inspection.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_wifi_capture`, 16 tests, also run on Windows in the CI `wifi-windows` job): Linux and Windows capability checks, clear errors for unsupported adapters and missing privileges, and Radiotap PCAPNG recording. Live monitor-mode capture was not executed because no monitor-capable adapter was available.  
+**Status:** Partial - automated tests pass; live capture on real hardware not executed.
 
 ---
 
 ### TC-12 — BLE Scanning
 
-**Requirement:** BLE scanning (SRS requirement ID to be confirmed)
+**Requirement:** FR-02
 **Priority:** High
 
 **Precondition:** A supported Bluetooth adapter is available and Bluetooth permissions are enabled.
@@ -773,8 +773,8 @@ The selected Wi-Fi interface captures supported traffic and the resulting captur
 **Expected Result:**
 The scanner discovers available BLE devices and displays the supported device information.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_ble_capture`, 11 tests, also run on Windows in the CI `ble-windows` job): advertisements and scan responses are recorded with names and manufacturer data, scan duration is bounded and a second concurrent scan is rejected.  
+**Status:** Pass (automated)
 
 ---
 
@@ -794,14 +794,14 @@ The scanner discovers available BLE devices and displays the supported device in
 **Expected Result:**
 Matching traffic triggers the appropriate custom detection, while unrelated traffic does not produce that detection.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Real Zeek 9.0.0 tests pass (`test_zeek_fixtures`, CI `zeek-detections` job): `arp_spoof.pcap` and `evil_twin_beacons.pcap` raise the custom notices as session alerts; benign ARP repeats, probes, expired bindings and approved access points do not alert. Unit tests in `test_ap_evidence` and `test_zeek_runner`. Shown in demos/sprint2.mp4.  
+**Status:** Pass
 
 ---
 
 ### TC-14 — Device Inventory
 
-**Requirement:** Device inventory (SRS requirement ID to be confirmed)
+**Requirement:** FR-16
 **Priority:** High
 
 **Precondition:** Packet capture is running and devices are generating network traffic.
@@ -816,14 +816,14 @@ Matching traffic triggers the appropriate custom detection, while unrelated traf
 **Expected Result:**
 Discovered devices are listed with the device information supported by the application.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_devices`, 26 tests): unique MAC and BLE addresses are listed from captures and BLE scans with OUI manufacturer names, unknown prefixes resolve to "Unknown", and `GET /api/v1/devices` requires login. The inventory is available through the API; there is no dashboard table.  
+**Status:** Pass (automated, API only)
 
 ---
 
 ### TC-15 — Cross-Interface Correlation
 
-**Requirement:** Cross-interface correlation (SRS requirement ID to be confirmed)
+**Requirement:** FR-17
 **Priority:** High
 
 **Precondition:** At least two supported capture interfaces are available.
@@ -837,8 +837,8 @@ Discovered devices are listed with the device information supported by the appli
 **Expected Result:**
 The application presents the supported cross-interface correlation results without incorrectly treating unrelated traffic as the same event.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_correlation`, 21 tests): observations on different interfaces with the same vendor and overlapping times are reported as "probable" with their evidence; unrelated vendors, non-overlapping times and the same interface are not matched; records are never merged.  
+**Status:** Pass (automated)
 
 ---
 
@@ -859,8 +859,8 @@ The application presents the supported cross-interface correlation results witho
 **Expected Result:**
 The dashboard displays multiple agents and reflects their available connection status and monitoring information.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_multi_agent`, 20 tests): reports from two agents appear in one view, drill-down to one agent, online state and counts, no duplicates on resend, unregistered or revoked agents rejected. Two agents shown in demos/sprint2.mp4; ten agents measured in a real browser for NTC-06.  
+**Status:** Pass
 
 ---
 
@@ -881,8 +881,29 @@ The dashboard displays multiple agents and reflects their available connection s
 **Expected Result:**
 The export action is recorded with the available audit details. Access to the audit export is restricted to Admin users.
 
-**Actual Result:** Not executed as part of this documentation update.
-**Status:** Not Run
+**Actual Result:** Automated tests pass (`test_session_export`, `test_tc08_session_export`): each export is recorded with session, user, time and archive size, and the full audit log is available to Admin users only (#71). Session start/stop and configuration changes are not audited (see STC-04).  
+**Status:** Pass (export audit)
+
+---
+
+### TC-18 — Anomaly Detection
+
+**Requirement:** FR-09
+**Priority:** High
+
+**Precondition:** Zeek analysis is available; the anomaly settings are the defaults (10-second intervals, 30-interval window, 3 standard deviations).
+
+**Steps:**
+1. Import `tests/fixtures/traffic_spike.pcap`, which contains steady traffic from one host followed by a sudden burst.
+2. Open the dashboard Alerts table.
+3. Import `tests/fixtures/http_dns.pcap` (normal traffic).
+4. Check the alerts again.
+
+**Expected Result:**
+The burst raises one `PPS::Traffic_Spike` alert with source `anomaly`, naming the host, protocol and baseline. Normal traffic raises no anomaly alert.
+
+**Actual Result:** Automated tests pass (`test_anomaly`, 16 tests, and `test_traffic_spike_raises_anomaly_alert_with_real_zeek` in the CI `zeek-detections` job): the spike fixture raises exactly one anomaly alert; steady traffic, short histories and quiet hosts do not; settings are read from the environment and invalid values are rejected. The check runs when a session is analysed, not on live traffic (see Deviations DEV-15).
+**Status:** Pass
 
 ---
 
@@ -997,8 +1018,8 @@ RAM usage is no more than 500 MB at idle and CPU usage does not exceed one susta
 **Expected Result:**  
 The dashboard supports at least 10 simultaneously registered agents without the live refresh interval exceeding 10 seconds.
 
-**Actual Result:** Functional multi-agent tests pass with two agents reporting into one view (`test_multi_agent`), and two agents are shown in demos/sprint2.mp4. The 10-agent scalability measurement was not executed (#31).  
-**Status:** Partial - functional only; 10-agent measurement not run.
+**Actual Result:** Measured on 16 Nov 2026 with `scripts/measure_browser_refresh.py`: ten separately registered agents reported every second to one central service, and the signed-in dashboard was watched in Chromium for 60 seconds. All ten agents were shown online and the dashboard refreshed every 4.96 to 5.02 s (mean 5.00 s), within the 10 s limit. Raw result: `docs/measurements/ntc06_browser_refresh.json`. An API-level ten-agent measurement is in PR #80 (#76).
+**Status:** Pass
 
 ---
 
@@ -1017,8 +1038,8 @@ The dashboard supports at least 10 simultaneously registered agents without the 
 **Expected Result:**  
 The core dashboard functions render and work correctly on all three supported browsers.
 
-**Actual Result:** Playwright checks for 360 to 1280 px in Chromium, Firefox and Edge were written (#59) but were not executed: they expect the dashboard without signing in, and CI does not run them yet.  
-**Status:** Not Run
+**Actual Result:** The Playwright checks (`test_tc32_browser_checks`, rewritten in #81) sign in, check every dashboard section at 360, 390, 768 and 1280 px with no sideways scrolling, check the automatic refresh and sign out. All checks pass in Chromium, Firefox and Edge, and the CI `browser-checks` job runs them on every pull request.
+**Status:** Pass
 
 ---
 
@@ -1140,29 +1161,48 @@ The management API binds only to the configured management address and does not 
 
 ---
 
+### STC-07 — Agent Impersonation
+
+**Requirement:** SEC-REQ-06
+**Priority:** High
+
+**Steps:**
+1. Register two agents, A and B.
+2. Send a report with agent A's API key whose body claims to come from agent B.
+3. Send a valid report from agent A.
+4. Check the agent name shown on the reported data.
+
+**Expected Result:**
+The report that claims another agent's identity is rejected. Data is always labelled with the agent the API key belongs to.
+
+**Actual Result:** Automated tests pass (`test_multi_agent::test_agent_cannot_claim_another_identity`): a report body with an agent identity field is rejected with 422, and accepted reports are stored under the agent name taken from the key.
+**Status:** Pass
+
+---
+
 # 21. Requirements Traceability Matrix
 
 | Requirement | Test Case |
 |---|---|
-| FR-01 | TC-01 |
-| FR-02 | TC-01 |
+| FR-01 | TC-01, TC-11 |
+| FR-02 | TC-01, TC-12 |
 | FR-03 | TC-01 |
 | FR-04 | TC-02 |
 | FR-05 | TC-02 |
 | FR-06 | TC-03 |
 | FR-07 | TC-04 |
-| FR-08 | TC-04 |
-| FR-09 | TC-05 |
+| FR-08 | TC-04, TC-13 |
+| FR-09 | TC-05, TC-18 |
 | FR-10 | TC-05 |
 | FR-11 | TC-06 |
 | FR-12 | TC-01, TC-02 |
 | FR-13 | TC-03 |
 | FR-14 | TC-07 |
 | FR-15 | TC-08 |
-| FR-16 | TC-05 |
-| FR-17 | TC-05 |
+| FR-16 | TC-05, TC-14 |
+| FR-17 | TC-05, TC-15 |
 | FR-18 | TC-09 |
-| FR-19 | TC-09, NTC-06 |
+| FR-19 | TC-09, TC-16, NTC-06 |
 | FR-20 | TC-10 |
 | NFR-01 | NTC-01 |
 | NFR-02 | NTC-02 |
@@ -1176,8 +1216,8 @@ The management API binds only to the configured management address and does not 
 | SEC-REQ-02 | STC-02 |
 | SEC-REQ-03 | STC-03, TC-10 |
 | SEC-REQ-04 | STC-06 |
-| SEC-REQ-05 | STC-04 |
-| SEC-REQ-06 | STC-05, TC-09 |
+| SEC-REQ-05 | STC-04, TC-17 |
+| SEC-REQ-06 | STC-05, STC-07, TC-09 |
 | Wi-Fi capture | TC-11 |
 | BLE scanning | TC-12 |
 | FR-07 / FR-08 custom Zeek detections | TC-13 |
@@ -1185,6 +1225,8 @@ The management API binds only to the configured management address and does not 
 | Cross-interface correlation | TC-15 |
 | FR-19 / NFR-07 multi-agent view | TC-16 |
 | SEC-REQ-05 export audit log | TC-17 |
+| FR-09 anomaly detection | TC-18 |
+| SEC-REQ-06 agent impersonation | STC-07 |
 
 ---
 
@@ -1214,9 +1256,17 @@ The browser checks in `tests/integration/test_tc32_browser_checks.py` were not p
 
 | Status | Test cases |
 |---|---|
-| Pass | TC-02 to TC-10, STC-02, STC-03, STC-05, STC-06 |
-| Partial | TC-01 (live capture not executed), NTC-06 (functional only), STC-04 (exports only) |
+| Pass | TC-02 to TC-10, TC-12 to TC-18, NTC-06, NTC-07, STC-02, STC-03, STC-05, STC-06, STC-07 |
+| Partial | TC-01 and TC-11 (live capture on real hardware not executed), STC-04 (exports only) |
 | Fail | STC-01 (encryption at rest not implemented) |
-| Not Run | NTC-01 to NTC-05, NTC-07 |
+| Not Run | NTC-01 to NTC-05 |
 
-TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14).
+TC-08 passed against work merged after the Sprint 2 freeze. Requirements not delivered are explained in docs/Deviations.md (DEV-14, DEV-15).
+
+## Sprint 3 execution (16 to 19 Nov 2026)
+
+**Command:** `python -m pytest --cov` on `main` after #79 to #85, Windows 11, Python 3.12.3.
+
+**Actual result:** 313 passed, 10 skipped, 0 failed. The 9 real-Zeek tests are skipped locally and run in the CI `zeek-detections` job; the other skipped test needs an unprivileged Linux user. Statement coverage 95.1%, branch coverage 86.7% (see `docs/reports/Code_Coverage_Report.md` and `Branch_Coverage_Report.md`). Unit-test results by module are in `docs/reports/Unit_Test_Report.md` (#73).
+
+The browser checks (NTC-07) ran in the CI `browser-checks` job, and the ten-agent refresh measurement (NTC-06) was run with `scripts/measure_browser_refresh.py`. NTC-03 (usability study with three first-time users) is still to be run (#77); the task sheet is in `docs/reports/Usability_Test_Sheet.md`.
