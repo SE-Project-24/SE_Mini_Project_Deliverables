@@ -1,0 +1,35 @@
+{
+  "measured_at": "2026-11-16T15:29:04+00:00",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.3",
+    "browser": "chromium 156.0.8078.4"
+  },
+  "agents": 10,
+  "report_interval_s": 1,
+  "observe_s": 60,
+  "seconds_until_all_agents_online_after_sign_in": 5.6,
+  "agent_rows_at_end": 10,
+  "agents_online_at_end": 10,
+  "visible_refreshes": 12,
+  "refresh_interval_s": {
+    "min": 4.963,
+    "mean": 5.001,
+    "max": 5.019
+  },
+  "refresh_intervals_s": [
+    5.016,
+    5.018,
+    5.019,
+    4.963,
+    4.993,
+    5.007,
+    4.995,
+    4.999,
+    5.006,
+    4.977,
+    5.019
+  ],
+  "target": "dashboard refresh interval <= 10 s with 10 agents (NFR-07)",
+  "met": true
+}

@@ -119,6 +119,22 @@ def sql_injection() -> list:
     return stamp(packets, step=0.02)
 
 
+def traffic_spike() -> list:
+    """A host sends 2 DNS queries every 10 s for 3 minutes, then 60 in one 10 s interval."""
+    host, resolver = "192.168.1.30", "192.168.1.1"
+
+    def query(i: int, t: float):
+        pkt = (Ether(src="02:00:00:00:00:30", dst=ROUTER_MAC) / IP(src=host, dst=resolver)
+               / UDP(sport=50000 + i % 1000, dport=53) / DNS(id=i, rd=1, qd=DNSQR(qname=f"host{i}.lan")))
+        pkt.time = BASE_TIME + t
+        return pkt
+
+    packets = [query(i, interval * 10 + (i % 2) * 4) for interval in range(18) for i in
+               (interval * 2, interval * 2 + 1)]
+    packets += [query(100 + i, 180 + i * 0.15) for i in range(60)]
+    return packets
+
+
 def main() -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
     for name, packets in {
@@ -126,6 +142,7 @@ def main() -> None:
         "arp_spoof.pcap": arp_spoof(),
         "evil_twin_beacons.pcap": evil_twin_beacons(),
         "sql_injection.pcap": sql_injection(),
+        "traffic_spike.pcap": traffic_spike(),
     }.items():
         wrpcap(str(FIXTURES / name), packets)
         print(f"wrote {name} ({len(packets)} packets)")
