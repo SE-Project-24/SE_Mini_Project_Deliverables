@@ -479,4 +479,4 @@ All three items were decided during implementation. The original question is kep
 
 ## Implementation Status
 
-The requirements above are the agreed baseline and have not been rewritten to match the build. Where the delivered system differs, the difference and its reason are recorded in [Deviations.md](Deviations.md) (DEV-01 to DEV-15), and the result for every requirement is in the [System Validation Report](reports/System_Validation_Report.md): of 34 requirements, 25 are met, 4 partly met, 1 not met (SEC-REQ-01, encryption at rest) and 4 not tested (NFR-01, NFR-02, NFR-03, NFR-05).
+The requirements above are the agreed baseline and have not been rewritten to match the build. Where the delivered system differs, the difference and its reason are recorded in [Deviations.md](Deviations.md) (DEV-01 to DEV-15), and the result for every requirement is in the [System Validation Report](reports/System_Validation_Report.md): of 34 requirements, 26 are met, 4 partly met, 1 not met (SEC-REQ-01, encryption at rest) and 3 not tested (NFR-01, NFR-02, NFR-05).
