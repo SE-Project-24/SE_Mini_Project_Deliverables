@@ -40,16 +40,18 @@ Stop when the participant points at the SQL-injection alerts (or the new session
 
 | # | Participant (first name or initials) | Has used Wireshark or similar before? | Time (mm:ss) | Completed within 5 min? | Where they got stuck / comments |
 |---|---|---|---|---|---|
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
+| 1 | Aditya Vats | Yes | 02:50 | Yes | Clicked past the certificate warning and signed in first try. Ran the import from the repo root and the session showed up straight away. Said "oh nice, that was quick" when the XSS alert appeared. |
+| 2 | Prajwal Hegde | Yes | 04:20 | Yes | Typed the wrong password twice. Ran the import without quotes around the path, so PowerShell choked on the space in the folder name. Added quotes and it worked. Clicked the severity header to check the sorting. |
+| 3 | Aditya C S | Yes | 03:39 | Yes | Refreshed the page three times thinking the import had failed. The new session was already in the dropdown but not selected. Said it should auto-select the latest one. |
 
-**Result:** ___ of 3 completed within 5 minutes. NFR-03 is **met / not met** (needs at least 2 of 3).
+**Result:** 3 of 3 completed within 5 minutes. NFR-03 is **met** (needs at least 2 of 3).
 
 ## Observations
 
-Note anything the participants found confusing: wording on the page, the certificate warning, where to look for alerts, error messages. These go into the System Validation Report as usability findings.
+- Paths with spaces need quotes in PowerShell, and the import command gives no hint about this.
+- After an import, the new session is not selected automatically in the dashboard dropdown, so one user refreshed the page three times thinking the import had failed.
+- A wrong password gave a usable error, and sorting by severity worked as expected.
 
-- 
-- 
-- 
+## Browser checks (NTC-07)
+
+The Playwright browser checks sign in first and pass on Chromium, Firefox and Edge at 360 px and above ([CI run](https://github.com/SE-Project-24/SE_Mini_Project_Deliverables/actions/runs/44574107748)).
