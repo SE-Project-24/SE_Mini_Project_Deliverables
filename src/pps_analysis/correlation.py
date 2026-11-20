@@ -20,6 +20,8 @@ from scapy.all import Dot11, Ether, PcapReader
 from scapy.config import conf
 from scapy.error import Scapy_Exception
 
+from pps_agent.encryption import readable_capture
+
 METHOD = "vendor-time-overlap/1"
 LABEL = "probable"
 
@@ -176,7 +178,8 @@ def session_observations(sessions: Iterable) -> list[DeviceObservation]:
         if session.artifacts_expired or not Path(session.file_path).is_file():
             continue
         try:
-            observations += pcap_observations(session.file_path, session.agent_id, session.interface)
-        except (OSError, ValueError, Scapy_Exception):  # unreadable or corrupt capture: skip, do not fail the view
+            with readable_capture(session.file_path) as plain:
+                observations += pcap_observations(plain, session.agent_id, session.interface)
+        except (OSError, RuntimeError, ValueError, Scapy_Exception):  # unreadable, corrupt or locked: skip
             continue
     return observations

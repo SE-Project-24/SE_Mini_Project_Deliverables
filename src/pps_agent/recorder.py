@@ -1,5 +1,7 @@
+"""Live-session frame sink (FR-04/FR-05), independent of acquisition hardware.
 
-"""Live-session frame sink with encrypted PCAPNG storage."""
+The PCAPNG is encrypted at rest when a passphrase is configured (SEC-REQ-01).
+"""
 
 import struct
 import time
@@ -9,7 +11,7 @@ from threading import Lock
 from typing import Self
 from uuid import uuid4
 
-from pps_agent.encryption import EncryptedWriter
+from pps_agent.encryption import open_capture_writer
 from pps_agent.session import Session
 
 
@@ -23,7 +25,13 @@ def _option(code: int, value: bytes) -> bytes:
 
 
 class SessionRecorder:
-    """Write PCAPNG blocks directly into an authenticated encrypted file."""
+    """Own one PCAPNG and its session from start through stop.
+
+    Adapters call ``write_frame`` at receipt of each raw link-layer frame.
+    UTC is sampled once at start; subsequent event times use only monotonic
+    elapsed nanoseconds. With a passphrase configured, blocks are written
+    through an AES-256-GCM writer instead of a plain file.
+    """
 
     def __init__(
         self,
@@ -54,7 +62,7 @@ class SessionRecorder:
         directory = Path(results_root) / str(session_id)
         directory.mkdir(parents=True, exist_ok=False)
 
-        path = directory / "capture.pcapng.enc"
+        path, self._file = open_capture_writer(directory, "capture.pcapng")
         self.session = Session(
             session_id,
             interface,
@@ -62,7 +70,6 @@ class SessionRecorder:
             path,
         )
 
-        self._file = EncryptedWriter(path)
         try:
             self._file.write(
                 _block(

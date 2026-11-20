@@ -12,6 +12,8 @@ from pathlib import Path
 
 from scapy.all import ARP, DNS, ICMP, IP, TCP, UDP, IPv6, rdpcap
 
+from pps_agent.encryption import readable_capture
+
 
 @dataclass(frozen=True)
 class TrafficRecord:
@@ -239,10 +241,14 @@ def load_session_traffic(
         if zeek_records:
             return zeek_records
 
-    # Fallback to PCAP/PCAPNG in session folder
-    for suffix in (".pcap", ".pcapng"):
+    # Fallback to PCAP/PCAPNG in session folder (plain or encrypted at rest)
+    for suffix in (".pcap", ".pcapng", ".pcap.enc", ".pcapng.enc"):
         capture = sdir / f"capture{suffix}"
         if capture.is_file():
-            return extract_traffic_from_pcap(capture, session_id, agent_id)
+            try:
+                with readable_capture(capture) as plain:
+                    return extract_traffic_from_pcap(plain, session_id, agent_id)
+            except (RuntimeError, ValueError):  # encrypted and no or wrong passphrase
+                return []
 
     return []

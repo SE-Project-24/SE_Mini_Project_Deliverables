@@ -1,13 +1,16 @@
+"""Import an existing PCAP/PCAPNG file as a completed session (FR-06, SAD A-02).
 
-"""Import a PCAP/PCAPNG file into encrypted session storage."""
+The upload is validated, stored in the agent's own results directory (encrypted
+when a passphrase is configured, SEC-REQ-01) and analysed exactly like a finished
+live capture, so both paths share one pipeline.
+"""
 
-import struct
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from pps_agent.analysis import analyze_completed_session
-from pps_agent.encryption import EncryptedWriter
+from pps_agent.encryption import open_capture_writer
 from pps_agent.session import Session
 from pps_agent.session_store import SessionStore
 from pps_analysis.session_analysis import AnalysisResult, analyze_capture
@@ -56,21 +59,18 @@ def import_pcap(
     analyze=analyze_capture,
     session_store: SessionStore | None = None,
 ) -> tuple[Session, AnalysisResult]:
-    """Validate, encrypt, store and analyse an imported capture."""
+    """Validate, store and analyse an imported capture."""
     source = Path(source)
     validate_capture_file(source)
 
     session_id = uuid4()
     session_dir = Path(results_root) / str(session_id)
     session_dir.mkdir(parents=True)
-    capture = session_dir / f"capture{source.suffix.lower()}.enc"
+    capture, writer = open_capture_writer(session_dir, f"capture{source.suffix.lower()}")
 
-    with source.open("rb") as original, EncryptedWriter(capture) as encrypted:
-        while True:
-            chunk = original.read(1024 * 1024)
-            if not chunk:
-                break
-            encrypted.write(chunk)
+    with source.open("rb") as original, writer:
+        while chunk := original.read(1024 * 1024):
+            writer.write(chunk)
 
     now = datetime.now(UTC)
     session = Session(
