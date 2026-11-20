@@ -20,6 +20,8 @@ from scapy.all import Dot11, Ether, PcapReader
 from scapy.config import conf
 from scapy.error import Scapy_Exception
 
+from pps_agent.at_rest import decrypted_temp_file
+
 METHOD = "vendor-time-overlap/1"
 LABEL = "probable"
 
@@ -134,20 +136,21 @@ def pcap_observations(
 ) -> list[DeviceObservation]:
     """Transmitter addresses seen in a capture: 802.11 addr2 or Ethernet source."""
     seen: dict[tuple[str, str], tuple[datetime, datetime]] = {}
-    with PcapReader(str(pcap)) as packets:
-        for packet in packets:
-            timestamp = float(packet.time)
-            if not math.isfinite(timestamp) or timestamp < 0:
-                continue
-            if packet.haslayer(Dot11):
-                protocol, raw = "Wi-Fi", packet[Dot11].addr2
-            elif packet.haslayer(Ether):
-                protocol, raw = "Ethernet", packet[Ether].src
-            else:
-                continue
-            address = normalize_address(raw) if raw else None
-            if address:
-                _widen(seen, (protocol, address), datetime.fromtimestamp(timestamp, UTC))
+    with decrypted_temp_file(pcap) as readable_capture:
+        with PcapReader(str(readable_capture)) as packets:
+            for packet in packets:
+                timestamp = float(packet.time)
+                if not math.isfinite(timestamp) or timestamp < 0:
+                    continue
+                if packet.haslayer(Dot11):
+                    protocol, raw = "Wi-Fi", packet[Dot11].addr2
+                elif packet.haslayer(Ether):
+                    protocol, raw = "Ethernet", packet[Ether].src
+                else:
+                    continue
+                address = normalize_address(raw) if raw else None
+                if address:
+                    _widen(seen, (protocol, address), datetime.fromtimestamp(timestamp, UTC))
     return [DeviceObservation(agent_id, interface, protocol, address, first, last)
             for (protocol, address), (first, last) in sorted(seen.items())]
 

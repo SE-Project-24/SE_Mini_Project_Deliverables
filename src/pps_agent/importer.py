@@ -4,12 +4,14 @@ The upload is validated, copied into the agent's own results directory and then
 analysed exactly like a finished live capture, so both paths share one pipeline.
 """
 
+import os
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 from pps_agent.analysis import analyze_completed_session
+from pps_agent.at_rest import encrypt_session_artifacts, encryption_key
 from pps_agent.session import Session
 from pps_agent.session_store import SessionStore
 from pps_analysis.session_analysis import AnalysisResult, analyze_capture
@@ -53,6 +55,8 @@ def import_pcap(
 ) -> tuple[Session, AnalysisResult]:
     """Create a completed session from ``source`` and run it through analysis."""
     source = Path(source)
+    if os.environ.get("PPS_REQUIRE_AT_REST_ENCRYPTION", "0") == "1":
+        encryption_key()  # Fail before copying sensitive data if the key is missing.
     validate_capture_file(source)
 
     session_id = uuid4()
@@ -80,4 +84,17 @@ def import_pcap(
         finally:
             store.close()
 
-    return session, analyze_completed_session(session, agent_id, results_root, analyze)
+    result = analyze_completed_session(session, agent_id, results_root, analyze)
+    encrypt_session_artifacts(session_dir)
+    encrypted_capture = session.file_path.with_name(session.file_path.name + ".enc")
+    if encrypted_capture.is_file():
+        session.file_path = encrypted_capture
+        if session_store is not None:
+            session_store.save(session, agent_id=agent_id)
+        else:
+            store = SessionStore(Path(results_root) / "sessions.db")
+            try:
+                store.save(session, agent_id=agent_id)
+            finally:
+                store.close()
+    return session, result

@@ -19,6 +19,8 @@ from pathlib import Path
 
 from scapy.all import ARP, IP, Dot11, Ether, IPv6, rdpcap
 
+from pps_agent.at_rest import decrypted_temp_file
+
 from pps_analysis.traffic import TrafficRecord
 
 # ---------------------------------------------------------------------------
@@ -764,7 +766,8 @@ class DeviceInventory:
             return
 
         try:
-            packets = rdpcap(str(path))
+            with decrypted_temp_file(path) as readable_path:
+                packets = rdpcap(str(readable_path))
         except Exception:  # noqa: BLE001
             return
 

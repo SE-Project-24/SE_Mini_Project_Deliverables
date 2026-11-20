@@ -1,10 +1,11 @@
-"""Manage independent live capture sessions for dashboard interface controls."""
+﻿"""Manage independent live capture sessions for dashboard interface controls."""
 
 from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
 from pps_agent.recorder import SessionRecorder
+from pps_agent.at_rest import encrypt_file
 from pps_agent.session_store import SessionStore
 from pps_capture import EthernetAdapter, list_interfaces
 from pps_capture.wifi import LINK_TYPE_RADIOTAP, WiFiAdapter
@@ -35,7 +36,6 @@ class CaptureManager:
             recorder.session.packet_count += 1
             recorder.session.byte_count += len(frame)
         except (OSError, RuntimeError, ValueError):
-            # A packet arriving during shutdown must not crash the UI.
             pass
 
     def interfaces(self) -> list[dict]:
@@ -69,6 +69,7 @@ class CaptureManager:
         """Start capture on one interface without affecting other interfaces."""
         if mode not in ("ethernet", "wifi"):
             raise ValueError("Capture mode must be ethernet or wifi")
+
         interface = interface.strip()
         if not interface:
             raise ValueError("An interface name is required")
@@ -84,23 +85,39 @@ class CaptureManager:
                 raise ValueError(f"Capture is already running on {interface}")
 
             adapter = self._wifi_adapter if mode == "wifi" else self._adapter
-            recorder = (SessionRecorder(interface, self.results_root, link_type=LINK_TYPE_RADIOTAP)
-                        if mode == "wifi" else SessionRecorder(interface, self.results_root))
+
+            if mode == "wifi":
+                recorder = SessionRecorder(
+                    interface,
+                    self.results_root,
+                    link_type=LINK_TYPE_RADIOTAP,
+                )
+            else:
+                recorder = SessionRecorder(interface, self.results_root)
+
             recorder.session.status = "running"
             session = recorder.session
             sid = str(session.id)
-            # Registered first so frames arriving right after start are not lost.
-            self._active[sid] = {"interface": interface, "recorder": recorder, "adapter": adapter}
+
+            self._active[sid] = {
+                "interface": interface,
+                "recorder": recorder,
+                "adapter": adapter,
+            }
 
             try:
-                adapter.start(session.id, interface, {} if mode == "wifi" else {"promiscuous": True})
+                adapter.start(
+                    session.id,
+                    interface,
+                    {} if mode == "wifi" else {"promiscuous": True},
+                )
                 self.store.save(session)
             except Exception:
                 self._active.pop(sid, None)
                 try:
                     adapter.stop(session.id)
                 except KeyError:
-                    pass  # the adapter never started this session
+                    pass
                 finally:
                     recorder.stop()
                 raise
@@ -130,6 +147,14 @@ class CaptureManager:
 
             session = recorder.stop()
             session.status = "completed"
+
+            # Test doubles may not define file_path; real sessions do.
+            capture_path = getattr(session, "file_path", None)
+            if capture_path is not None:
+                encrypted_path = encrypt_file(capture_path)
+                if encrypted_path != capture_path:
+                    session.file_path = encrypted_path
+
             self.store.save(session)
             del self._active[sid]
             return session.to_dict()

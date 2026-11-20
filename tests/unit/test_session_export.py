@@ -271,3 +271,102 @@ def test_export_audit_endpoint(tmp_path):
     r3 = client.get(f"/api/v1/sessions/{sid}/export/audit")
     assert r3.status_code == 200
     assert len(r3.json()) >= 1
+
+
+def test_security_audit_records_and_filters_events(tmp_path):
+    log = ExportAuditLog(tmp_path / "audit.db")
+    log.record_event("capture_started", "alice", session_id="sess-A",
+                     resource="eth0", details={"mode": "ethernet"})
+    log.record_event("capture_stopped", "alice", session_id="sess-A",
+                     resource="eth0", details={"packet_count": 10})
+    log.record_event("configuration_change", "admin", resource="agent",
+                     details={"action": "agent_registered", "name": "lab-agent"})
+
+    events = log.list_events()
+    assert len(events) == 3
+    assert {event["event_type"] for event in events} == {
+        "capture_started", "capture_stopped", "configuration_change"
+    }
+    assert len(log.list_events(session_id="sess-A")) == 2
+    assert events[0]["details"]
+
+
+def test_security_audit_endpoint_is_admin_only(tmp_path):
+    store = SessionStore(":memory:")
+    app = create_app(session_store=store, results_root=tmp_path)
+    _bootstrap_user(app)
+    app.state.auth_manager.create_user("operator", "operatorpass", "Operator")
+    client = TestClient(app)
+
+    _login(client)
+    app.state.export_audit = ExportAuditLog(tmp_path / "export_audit.db")
+    app.state.export_audit.record_event(
+        "capture_started", "admin", session_id="sess-1", resource="eth0",
+        details={"mode": "ethernet"},
+    )
+    assert client.get("/api/v1/audit/events").status_code == 200
+
+    operator = TestClient(app)
+    response = operator.post(
+        "/api/v1/auth/login", json={"username": "operator", "password": "operatorpass"}
+    )
+    assert response.status_code == 200
+    assert operator.get("/api/v1/audit/events").status_code == 403
+
+
+def test_build_session_archive_decrypts_protected_artifacts(tmp_path, monkeypatch):
+    from pps_agent.at_rest import encrypt_file
+
+    monkeypatch.setenv("PPS_AT_REST_KEY", "55" * 32)
+    sid, session_dir = _make_session(tmp_path)
+    encrypt_file(session_dir / "capture.pcapng")
+    encrypt_file(session_dir / "zeek" / "conn.log")
+    data = build_session_archive(tmp_path, sid, {"id": sid}, "admin", 123.0)
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert f"{sid}/capture.pcapng" in archive.namelist()
+        assert archive.read(f"{sid}/capture.pcapng").startswith(b"\x0a\x0d\x0d\x0a")
+        assert archive.read(f"{sid}/zeek/conn.log").startswith(b'{"ts"')
+
+
+def test_capture_lifecycle_is_audited(tmp_path):
+    store = SessionStore(":memory:")
+    app = create_app(session_store=store, results_root=tmp_path)
+    _bootstrap_user(app)
+
+    class FakeCaptureManager:
+        def start(self, interface, mode):
+            return {"id": "session-123", "interface": interface, "packet_count": 0}
+
+        def stop(self, session_id):
+            return {"id": session_id, "interface": "eth0", "packet_count": 12, "byte_count": 900}
+
+    app.state.capture_manager = FakeCaptureManager()
+    client = TestClient(app)
+    _login(client)
+    started = client.post("/api/v1/captures", json={"interface": "eth0", "mode": "ethernet"})
+    assert started.status_code == 200
+    stopped = client.post("/api/v1/captures/session-123/stop")
+    assert stopped.status_code == 200
+
+    events = client.get("/api/v1/audit/events").json()
+    assert {event["event_type"] for event in events} >= {"capture_started", "capture_stopped"}
+
+
+def test_user_creation_is_audited_as_configuration_change(tmp_path):
+    store = SessionStore(":memory:")
+    app = create_app(session_store=store, results_root=tmp_path)
+    _bootstrap_user(app)
+    client = TestClient(app)
+    _login(client)
+
+    response = client.post(
+        "/api/v1/auth/users", json={"username": "new-operator", "password": "StrongPass123!", "role": "Operator"}
+    )
+    assert response.status_code == 201
+    events = client.get("/api/v1/audit/events").json()
+    assert any(
+        event["event_type"] == "configuration_change"
+        and event["details"].get("action") == "user_created"
+        for event in events
+    )

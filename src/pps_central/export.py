@@ -23,6 +23,8 @@ import time
 import zipfile
 from pathlib import Path
 
+from pps_agent.at_rest import decrypt_bytes
+
 
 class ExportAuditLog:
     """SQLite-backed audit log for session exports."""
@@ -43,6 +45,21 @@ class ExportAuditLog:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_export_session
                 ON export_audit(session_id)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS security_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_type TEXT NOT NULL,
+                    username TEXT NOT NULL,
+                    occurred_at REAL NOT NULL,
+                    session_id TEXT,
+                    resource TEXT,
+                    details_json TEXT NOT NULL DEFAULT '{}'
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_security_audit_time
+                ON security_audit(occurred_at DESC)
             """)
 
     def _connect(self) -> sqlite3.Connection:
@@ -67,6 +84,50 @@ class ExportAuditLog:
             "exported_at": exported_at,
             "archive_bytes": archive_bytes,
         }
+
+    def record_event(
+        self,
+        event_type: str,
+        username: str,
+        *,
+        session_id: str | None = None,
+        resource: str | None = None,
+        details: dict | None = None,
+    ) -> dict:
+        """Record a security-relevant action (capture lifecycle/configuration)."""
+        occurred_at = time.time()
+        payload = json.dumps(details or {}, sort_keys=True)
+        with self._connect() as db:
+            cur = db.execute(
+                "INSERT INTO security_audit(event_type,username,occurred_at,session_id,resource,details_json) "
+                "VALUES(?,?,?,?,?,?)",
+                (event_type, username, occurred_at, session_id, resource, payload),
+            )
+            row_id = cur.lastrowid
+        return {
+            "id": row_id, "event_type": event_type, "username": username,
+            "occurred_at": occurred_at, "session_id": session_id,
+            "resource": resource, "details": details or {},
+        }
+
+    def list_events(
+        self, *, session_id: str | None = None, limit: int = 200
+    ) -> list[dict]:
+        """Return security audit events newest-first."""
+        query = "SELECT * FROM security_audit"
+        args: tuple = ()
+        if session_id:
+            query += " WHERE session_id=?"
+            args = (session_id,)
+        query += " ORDER BY occurred_at DESC, id DESC LIMIT ?"
+        with self._connect() as db:
+            rows = db.execute(query, (*args, limit)).fetchall()
+        return [{
+            "id": row["id"], "event_type": row["event_type"],
+            "username": row["username"], "occurred_at": row["occurred_at"],
+            "session_id": row["session_id"], "resource": row["resource"],
+            "details": json.loads(row["details_json"]),
+        } for row in rows]
 
     def list_exports(
         self,
@@ -126,8 +187,13 @@ def build_session_archive(
         # Capture file
         for name in _CAPTURE_NAMES:
             cap = sdir / name
+            encrypted_cap = sdir / f"{name}.enc"
             if cap.is_file():
                 zf.write(cap, arcname=prefix + name)
+                added_any = True
+                break
+            if encrypted_cap.is_file():
+                zf.writestr(prefix + name, decrypt_bytes(encrypted_cap))
                 added_any = True
                 break
 
@@ -135,8 +201,14 @@ def build_session_archive(
         zeek_dir = sdir / "zeek"
         if zeek_dir.is_dir():
             for log_file in sorted(zeek_dir.iterdir()):
-                if log_file.is_file() and log_file.suffix in _ZEEK_SUFFIXES:
+                if not log_file.is_file():
+                    continue
+                if log_file.suffix in _ZEEK_SUFFIXES:
                     zf.write(log_file, arcname=prefix + f"zeek/{log_file.name}")
+                    added_any = True
+                elif log_file.name.endswith((".log.enc", ".json.enc")):
+                    original_name = log_file.name[:-4]
+                    zf.writestr(prefix + f"zeek/{original_name}", decrypt_bytes(log_file))
                     added_any = True
 
         if not added_any:

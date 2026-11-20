@@ -2,7 +2,7 @@
 
 **Project:** Pocket Packet Sniffer (PPS)
 **Baseline documents:** [SRS](SRS.md) v1.2, [Software Architecture and Design Specification](Software_Architecture_and_Design_Specification.md) v1.1, [Test Plan](Test_Plan.md) PPS-TP-01
-**Status:** Final at the Sprint 2 freeze (30 Oct 2026), with post-freeze updates recorded under DEV-14 (31 Oct 2026).
+**Status:** Final at the Sprint 2 freeze (30 Oct 2026), with post-freeze updates recorded under DEV-14 (31 Oct 2026) and the Sprint 3 update (16 Nov 2026).
 
 This document lists every place where the implementation differs from what the SRS, SAD or Test Plan specified, with the reason for the change and its effect. Each entry links to the GitHub issue or pull request where the change was made.
 
@@ -24,6 +24,7 @@ This document lists every place where the implementation differs from what the S
 | DEV-12 | Sprint 1 scope and ownership changes | Backlog plan | Planning | Recorded |
 | DEV-13 | Agent API key issued directly, without a separate enrollment secret | SAD 4.4 | Simplified | Accepted |
 | DEV-14 | Requirements not delivered by the Sprint 2 freeze | SRS 4, 5 | Not delivered | Recorded |
+| DEV-15 | Anomaly detection runs per completed session, not on live traffic | SRS FR-09 | Simplified | Accepted |
 
 ## Details
 
@@ -157,4 +158,33 @@ Not delivered by the freeze on 30 Oct 2026:
 | FR-16: device inventory with OUI lookup | #26 (PR #67) | `GET /api/v1/devices` lists unique MAC and BLE addresses from captures and BLE scans with OUI vendor names. | API only; no dashboard table. |
 | NFR-08: cross-browser checks | #32 (PR #59) | Playwright checks at 360 to 1280 px for Chromium, Firefox and Edge. | The checks expect the dashboard without signing in, so they skip in CI; the usability study (NFR-03) was not run. |
 
+**Sprint 3 update (2 to 16 Nov 2026).** Sprint 3 was the optional spill-over sprint in Part 3 of the deliverables:
+
+| Requirement | Issue | Sprint 3 result |
+|---|---|---|
+| FR-09: statistical anomaly detector | #78 | Delivered, with the difference described in DEV-15. |
+| NFR-07: 10 agents, refresh ≤ 10 s | #76, #75 | Met. Ten agents reporting every second; the dashboard refreshed every 5.0 s in a real browser. |
+| NFR-08: browsers at 360 px and above | #77 | Met. The browser checks now sign in first, and pass in Chromium, Firefox and Edge; CI runs them on every pull request. |
+| NFR-06: resource usage | #76 | Partly met: 113.5 MB idle and 5.5% of one core while replaying a capture. Live capture with Zeek was not measured. |
+| NFR-03: usability study | #77 | Not run yet; the task sheet is in `docs/reports/Usability_Test_Sheet.md`. |
+
+Still not delivered at the end of Sprint 3: SEC-REQ-01 (encryption at rest), the rest of SEC-REQ-05 (auditing session start/stop and configuration changes), and the long-running measurements NFR-01, NFR-02 and NFR-05. The [System Validation Report](reports/System_Validation_Report.md) gives the result for every requirement.
+
 The remaining open deviations are DEV-02 (partly resolved), DEV-03 and DEV-04, explained above.
+
+### Security implementation update (working copy, 20 Nov 2026)
+
+The following changes have been added to the current working copy after the original Sprint 3 validation report. They must not be treated as validated until the new tests are run on the target Windows environment:
+
+- **SEC-REQ-01:** Added AES-256-GCM encryption for completed/imported PCAP/PCAPNG artifacts and Zeek `.log` files. Encrypted artifacts use `.enc`; application readers and session export decrypt them when needed. Configure `PPS_AT_REST_KEY` with a 32-byte hex key and set `PPS_REQUIRE_AT_REST_ENCRYPTION=1` to fail closed when the key is missing. Existing historical plaintext artifacts are not migrated automatically. See `docs/At_Rest_Encryption.md`.
+- **SEC-REQ-05:** Added security audit events for capture start/stop, session export, user creation, agent registration and agent revocation. Admin-only retrieval is available at `GET /api/v1/audit/events`. The existing export-only audit endpoint remains for compatibility.
+- **Verification status:** Tests were added, but the full suite has not yet run in the target Windows environment. Do not mark either requirement Met until the tests and a real application verification are successful.
+
+### DEV-15: Anomaly detection per completed session
+
+- **Baseline:** FR-09: "maintain a rolling statistical baseline (mean/standard deviation over a configurable window) per host and protocol, and raise a distinct anomaly entry when a live value deviates beyond a configurable threshold (default 3 standard deviations)."
+- **Implemented:** After Zeek, every completed or imported session is checked. Packets are counted per sending host and protocol in 10-second intervals, and each interval is compared with the mean and standard deviation of the previous 30 intervals for that host and protocol. More than 3 standard deviations above the mean raises a `PPS::Traffic_Spike` alert with source `anomaly`. Interval size, window and threshold are configurable (`PPS_ANOMALY_BUCKET_SECONDS`, `PPS_ANOMALY_WINDOW`, `PPS_ANOMALY_THRESHOLD`).
+- **Differences:** The check runs when a session ends, not while the capture is still running, and the baseline is built within each session rather than carried over between sessions. The standard deviation is treated as at least one packet per interval, so a perfectly steady host is not flagged for a single extra packet.
+- **Reason:** SAD 6.1 plans a long-lived anomaly instance fed with live metric buckets. Zeek analysis in PPS already runs once per completed session, so running the anomaly check at the same point reused that pipeline and could be built and tested within Sprint 3. A live version would need a separate always-running process on the agent.
+- **Impact:** A spike is reported when its session finishes, so during a long live capture it is not reported straight away.
+- **Reference:** #78

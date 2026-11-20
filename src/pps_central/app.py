@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pps_agent.session_store import DEFAULT_RETENTION, SessionStore
+from pps_agent.at_rest import encryption_key
 from pps_analysis.correlation import (
     ble_observations,
     correlate,
@@ -131,6 +132,10 @@ def create_user(body: UserCreateRequest, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="Username already exists") from exc
         raise
 
+    _get_export_audit(request).record_event(
+        "configuration_change", actor["username"], resource="user",
+        details={"action": "user_created", "username": body.username.strip(), "role": body.role},
+    )
     return {"username": body.username.strip(), "role": body.role}
 
 
@@ -169,6 +174,10 @@ def register_agent(body: AgentCreateRequest, request: Request, response: Respons
     except sqlite3.IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Agent name already exists") from exc
     response.headers["Cache-Control"] = "no-store"
+    _get_export_audit(request).record_event(
+        "configuration_change", admin["username"], resource="agent",
+        details={"action": "agent_registered", "agent_id": agent.get("id"), "name": body.name},
+    )
     return {"agent": agent, "api_key": api_key}
 
 
@@ -192,9 +201,13 @@ def list_agents(request: Request) -> list[dict]:
 
 @api.post("/agents/{agent_id}/revoke")
 def revoke_agent(agent_id: str, request: Request) -> dict:
-    _require_admin(request)
+    admin = _require_admin(request)
     if not request.app.state.agent_registry.revoke(agent_id):
         raise HTTPException(status_code=404, detail="Agent not found")
+    _get_export_audit(request).record_event(
+        "configuration_change", admin["username"], resource="agent",
+        details={"action": "agent_revoked", "agent_id": agent_id},
+    )
     return {"agent_id": agent_id, "revoked": True}
 
 
@@ -311,9 +324,14 @@ def list_interfaces(request: Request) -> list[dict]:
 
 @api.post("/captures")
 def start_capture(request: Request, body: CaptureRequest) -> dict:
-    _require_user(request)
+    user = _require_user(request)
     try:
-        return _get_capture_manager(request).start(body.interface, body.mode)
+        session = _get_capture_manager(request).start(body.interface, body.mode)
+        _get_export_audit(request).record_event(
+            "capture_started", user["username"], session_id=session["id"],
+            resource=body.interface, details={"mode": body.mode},
+        )
+        return session
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except CapturePermissionError as exc:
@@ -324,9 +342,16 @@ def start_capture(request: Request, body: CaptureRequest) -> dict:
 
 @api.post("/captures/{session_id}/stop")
 def stop_capture(request: Request, session_id: str) -> dict:
-    _require_user(request)
+    user = _require_user(request)
     try:
-        return _get_capture_manager(request).stop(session_id)
+        session = _get_capture_manager(request).stop(session_id)
+        _get_export_audit(request).record_event(
+            "capture_stopped", user["username"], session_id=session_id,
+            resource=session.get("interface"),
+            details={"packet_count": session.get("packet_count", 0),
+                     "byte_count": session.get("byte_count", 0)},
+        )
+        return session
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except KeyError as exc:
@@ -443,8 +468,10 @@ def list_devices(
 
     for sdir in dirs:
         for suffix in (".pcapng", ".pcap"):
-            cap = sdir / f"capture{suffix}"
-            if cap.is_file():
+            cap = next((candidate for candidate in (
+                sdir / f"capture{suffix}", sdir / f"capture{suffix}.enc"
+            ) if candidate.is_file()), None)
+            if cap is not None:
                 inventory.ingest_pcap(cap, session_id=sdir.name)
                 break
 
@@ -495,6 +522,10 @@ def export_session(request: Request, session_id: str) -> StreamingResponse:
 
     audit = _get_export_audit(request)
     audit.record(session_id, user["username"], archive_bytes=len(archive))
+    audit.record_event(
+        "session_exported", user["username"], session_id=session_id,
+        resource="session_archive", details={"archive_bytes": len(archive)},
+    )
 
     filename = f"session_{session_id}.zip"
     return StreamingResponse(
@@ -521,12 +552,25 @@ def list_all_exports(
     return _get_export_audit(request).list_exports(limit=limit)
 
 
+@api.get("/audit/events")
+def list_security_audit_events(
+    request: Request,
+    limit: int = Query(default=200, ge=1, le=1000),
+    session_id: str | None = None,
+) -> list[dict]:
+    """Admin-only audit trail for capture lifecycle, exports and configuration changes."""
+    _require_admin(request)
+    return _get_export_audit(request).list_events(session_id=session_id, limit=limit)
+
+
 def create_app(
     session_store: SessionStore | None = None,
     results_root: Path | None = None,
     traffic_provider: Callable[[str], list[TrafficRecord]] | None = None,
     fleet_traffic_provider: Callable[[], list[TrafficRecord]] | None = None,
 ) -> FastAPI:
+    if os.environ.get("PPS_REQUIRE_AT_REST_ENCRYPTION", "0") == "1":
+        encryption_key()  # Fail during startup rather than silently store plaintext.
     app = FastAPI(title="Pocket Packet Sniffer - Central", version=__version__)
     app.state.session_store = session_store
     app.state.results_root = Path(results_root) if results_root else DEFAULT_RESULTS_ROOT

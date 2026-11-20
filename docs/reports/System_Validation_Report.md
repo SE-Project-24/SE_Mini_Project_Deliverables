@@ -34,7 +34,7 @@ Results use four values:
 
 | Item | Value |
 |---|---|
-| Code version | Final Sprint 3 code: `main` (`417501a`) with #74, #77, #78 and #80 merged (branch `docs/sprint3-test-reports`, commit `95d6989`) |
+| Code version | Final Sprint 3 code: `main` after #79 to #83 (#79 coverage, #81 browser checks, #82 anomaly detector, login API tests in #83). Resource figures for NFR-06 come from #80 (issue #76) |
 | Test machine | Windows 11 laptop, Python 3.12.3 |
 | Automated tests | pytest 9.1.1: **313 passed, 10 skipped, 0 failed** (details in the Unit Test Report, #73) |
 | Zeek | 9.0.0 (Docker image `zeek/zeek:9.0.0`). Real-Zeek tests run in the CI `zeek-detections` job on every pull request; last full local run 31 Oct 2026 (294 passed, 0 failed) |
@@ -56,17 +56,17 @@ Live packet capture on a real network interface needs administrator rights and N
 | FR-06 | Import PCAP/PCAPNG through the same pipeline | TC-03 | `test_pcap_import` (12 tests); both demo videos | **Met** (via the agent CLI, see DEV-04) |
 | FR-07 | Run Zeek; at least conn, dns, http and notice logs | TC-04 | Real-Zeek `test_zeek_fixtures`; `test_session_analysis` | **Met** (logs are only written when they have entries, see DEV-05) |
 | FR-08 | Custom Zeek scripts for ARP spoofing and rogue/evil-twin APs | TC-13 | Real-Zeek `test_zeek_fixtures`: both attacks detected, benign ARP and approved APs not flagged; `demos/sprint2.mp4` | **Met** |
-| FR-09 | Rolling mean/std baseline per host and protocol; alert beyond threshold (default 3σ) | TC-14 | `test_anomaly` (16 tests); `traffic_spike.pcap` raises exactly one `PPS::Traffic_Spike` alert | **Met**, analysed per completed session rather than live (see DEV-15) |
+| FR-09 | Rolling mean/std baseline per host and protocol; alert beyond threshold (default 3σ) | TC-18 | `test_anomaly` (16 tests); `traffic_spike.pcap` raises exactly one `PPS::Traffic_Spike` alert | **Met**, analysed per completed session rather than live (see DEV-15) |
 | FR-10 | Dashboard alert for every Zeek notice and anomaly, labelled by source and agent | TC-05 | `test_dashboard_alerts`, `test_tc05_dashboard_alerts`; both demo videos | **Met** |
 | FR-11 | Dashboard refreshes at least every 5 s | TC-06, NTC-06 | Browser measurement: refresh every 4.96 to 5.02 s, mean 5.00 s (12 refreshes in 60 s) | **Met** |
 | FR-12 | Start/stop capture on any interface independently | TC-01, TC-02 | `test_issue12_interface_controls`, `test_capture_manager` | **Met** (controls tested; live capture see FR-03) |
 | FR-13 | Keep metadata for at least the last 50 sessions per agent | TC-03 | `test_session_store` (10 tests) | **Met** |
 | FR-14 | Filter traffic by protocol, address, time range and agent | TC-07 | `test_traffic`, `test_tc07_traffic_filter` | **Met** |
 | FR-15 | Export a session (PCAPNG and logs) as one archive | TC-08 | `test_session_export` (14 tests), `test_tc08_session_export` | **Met** (local sessions only, see DEV-14) |
-| FR-16 | List unique devices with OUI manufacturer lookup | TC-15 | `test_devices` (26 tests) | **Met** (through the API; no dashboard table) |
-| FR-17 | Probable cross-interface correlation, clearly labelled | TC-16 | `test_correlation` (21 tests) | **Met** |
+| FR-16 | List unique devices with OUI manufacturer lookup | TC-14 | `test_devices` (26 tests) | **Met** (through the API; no dashboard table) |
+| FR-17 | Probable cross-interface correlation, clearly labelled | TC-15 | `test_correlation` (21 tests) | **Met** |
 | FR-18 | Admin registers an agent and receives a unique credential | TC-09 | `test_agent_registration` (18 tests); `demos/sprint2.mp4` | **Met** (see DEV-13) |
-| FR-19 | Unified view of all agents, with drill-down into one | TC-09, TC-17, NTC-06 | `test_multi_agent` (20 tests); two agents in `demos/sprint2.mp4`; ten agents in the NTC-06 measurement | **Met** |
+| FR-19 | Unified view of all agents, with drill-down into one | TC-09, TC-16, NTC-06 | `test_multi_agent` (20 tests); two agents in `demos/sprint2.mp4`; ten agents in the NTC-06 measurement | **Met** |
 | FR-20 | Authentication before capture control, configuration or export | TC-10 | `test_auth_issue8`, `test_login_api`, `test_tc10_template`; all protected endpoints return 401 without a session | **Met** |
 
 ## 5. Non-functional requirements
@@ -122,3 +122,12 @@ Not met or not tested:
 - **SEC-REQ-01**, encryption at rest, was not built.
 - **NFR-01, NFR-02 and NFR-05** need long live-capture runs and were not carried out.
 - **NFR-03** is ready to run as soon as three first-time users are available; the result will be added to this report and the Test Plan.
+
+## 10. Post-validation security implementation update (20 Nov 2026)
+
+The results above describe the code version validated on 16 Nov 2026. A subsequent working-copy update adds:
+
+- AES-256-GCM encryption for completed/imported capture artifacts and Zeek logs, configured with `PPS_AT_REST_KEY`; see [At-Rest Encryption](../At_Rest_Encryption.md).
+- Additional Admin-only audit events for capture start/stop and user/agent configuration changes, exposed through `GET /api/v1/audit/events`.
+
+These changes have not yet been verified by the full test suite on the target Windows environment. SEC-REQ-01 remains **partly addressed**, not Met: active capture/analysis and temporary processing files can exist in plaintext, and historical artifacts need migration. SEC-REQ-05 implementation has been extended, but its new tests and live endpoint behaviour still require target-environment verification. The summary figures in Sections 2–9 remain the historical 16 Nov validation results and must not be interpreted as test results for this later working copy.

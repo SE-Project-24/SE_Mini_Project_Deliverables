@@ -12,6 +12,8 @@ from pathlib import Path
 
 from scapy.all import ARP, DNS, ICMP, IP, TCP, UDP, IPv6, rdpcap
 
+from pps_agent.at_rest import decrypted_temp_file, read_text
+
 
 @dataclass(frozen=True)
 class TrafficRecord:
@@ -109,7 +111,8 @@ def extract_traffic_from_pcap(
     if not path.is_file():
         return []
 
-    packets = rdpcap(str(path))
+    with decrypted_temp_file(path) as readable_path:
+        packets = rdpcap(str(readable_path))
     records: list[TrafficRecord] = []
 
     for pkt in packets:
@@ -181,12 +184,15 @@ def extract_traffic_from_zeek(
     agent_id: str = "local",
 ) -> list[TrafficRecord]:
     """Parse Zeek conn.log JSON lines into normalized TrafficRecords."""
-    conn_log = Path(zeek_dir) / "conn.log"
+    zeek_root = Path(zeek_dir)
+    conn_log = zeek_root / "conn.log"
+    if not conn_log.is_file():
+        conn_log = zeek_root / "conn.log.enc"
     if not conn_log.is_file():
         return []
 
     records: list[TrafficRecord] = []
-    for line in conn_log.read_text(encoding="utf-8").splitlines():
+    for line in read_text(conn_log, encoding="utf-8").splitlines():
         if not line.strip():
             continue
         try:
@@ -234,15 +240,15 @@ def load_session_traffic(
 
     # Try Zeek logs first
     zeek_dir = sdir / "zeek"
-    if (zeek_dir / "conn.log").is_file():
+    if (zeek_dir / "conn.log").is_file() or (zeek_dir / "conn.log.enc").is_file():
         zeek_records = extract_traffic_from_zeek(zeek_dir, session_id, agent_id)
         if zeek_records:
             return zeek_records
 
     # Fallback to PCAP/PCAPNG in session folder
     for suffix in (".pcap", ".pcapng"):
-        capture = sdir / f"capture{suffix}"
-        if capture.is_file():
-            return extract_traffic_from_pcap(capture, session_id, agent_id)
+        for candidate in (sdir / f"capture{suffix}", sdir / f"capture{suffix}.enc"):
+            if candidate.is_file():
+                return extract_traffic_from_pcap(candidate, session_id, agent_id)
 
     return []

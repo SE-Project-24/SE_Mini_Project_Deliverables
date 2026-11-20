@@ -18,6 +18,8 @@ from pathlib import Path
 
 from scapy.error import Scapy_Exception
 
+from pps_agent.at_rest import decrypted_temp_file, encrypt_session_artifacts
+
 from pps_analysis.anomaly import AnomalyConfig, detect_anomalies
 from pps_analysis.traffic import extract_traffic_from_pcap
 from pps_analysis.zeek_runner import ZeekUnavailableError, run_zeek
@@ -120,7 +122,8 @@ def analyze_capture(
         return result
 
     try:
-        zeek = runner(Path(pcap), zeek_dir)
+        with decrypted_temp_file(pcap) as readable_capture:
+            zeek = runner(Path(readable_capture), zeek_dir)
     except FileNotFoundError:
         return finish(AnalysisStatus.FAILED, AnalysisError.CAPTURE_MISSING, f"capture not found: {pcap}")
     except ZeekUnavailableError as exc:
@@ -139,7 +142,9 @@ def analyze_capture(
     except (OSError, ValueError, Scapy_Exception) as exc:
         # The anomaly check is extra to Zeek; its failure must not fail the analysis.
         detail = f"anomaly detection skipped: {exc}"
-    return finish(AnalysisStatus.SUCCEEDED, logs=zeek.logs, alerts=alerts, detail=detail)
+    result = finish(AnalysisStatus.SUCCEEDED, logs=zeek.logs, alerts=alerts, detail=detail)
+    encrypt_session_artifacts(session_dir)
+    return result
 
 
 def load_result(results_root: Path, session_id: str) -> AnalysisResult | None:
