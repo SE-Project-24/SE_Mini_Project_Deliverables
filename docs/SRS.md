@@ -2,7 +2,7 @@
 
 ## for Pocket Packet Sniffer
 
-Version 1.2 approved
+Version 1.4 approved
 
 Prepared by Akshat Sharma, Aiman Nawab, Akshay V, Samhitha
 
@@ -53,6 +53,7 @@ PES University — Software Engineering Mini Project
 - Appendix A: Glossary
 - Appendix B: Analysis Models
 - Appendix C: To Be Determined List
+- Implementation Status
 
 ---
 
@@ -64,6 +65,8 @@ PES University — Software Engineering Mini Project
 | Akshat Sharma | 27-Sep-2026 | Dropped the hardware angle, moved to a pure-software multi-agent design | 1.0 |
 | Samhitha | 27-Sep-2026 | Reviewed non-functional requirements to improve measurability and testability| 1.1 |
 | Akshat Sharma | 28-Sep-2026 | Synced title version with this table; checked cross-document consistency against Test Plan and Architecture spec | 1.2 |
+| Akshat Sharma | 19-Nov-2026 | Final update after Sprints 1 to 3: closed the Appendix C items, added an implementation status note pointing to the Deviations log and System Validation Report. Requirement text unchanged | 1.3 |
+| Akshat Sharma | 20-Nov-2026 | Added the use case diagram in standard UML notation (Appendix B.1); the Mermaid version is kept as a text copy of the same model | 1.4 |
 
 ---
 
@@ -419,6 +422,16 @@ Nothing beyond what's already covered — no extra database, i18n, or legal requ
 
 ## Appendix B: Analysis Models
 
+### B.1 Use Case Diagram (UML)
+
+![PPS use case diagram: Operator and Admin actors, ten use cases inside the Pocket Packet Sniffer system boundary, with Start Capture Session, Import PCAP File, Export Capture Session and Register Monitoring Agent including Authenticate](diagrams/use_case_diagram.svg)
+
+The Operator starts and stops capture sessions, imports PCAP files, views the live dashboard and alerts, filters traffic and exports sessions. The Admin registers monitoring agents and manages user accounts. Both actors authenticate; starting a capture, importing, exporting and registering an agent each include Authenticate (FR-20, SEC-REQ-03).
+
+### B.2 Use Case Model (text version)
+
+The same model in Mermaid, so it can be edited and reviewed as text:
+
 ```mermaid
 flowchart LR
     Operator([Operator])
@@ -456,6 +469,8 @@ flowchart LR
     UC9 -. includes .-> UC1
 ```
 
+### B.3 Use Case Description: Register Monitoring Agent
+
 | Field | Description |
 |---|---|
 | Use Case | Register Monitoring Agent |
@@ -467,6 +482,14 @@ flowchart LR
 
 ## Appendix C: To Be Determined List
 
-1. Whether Windows/macOS live capture is worth supporting for the demo, or whether we lean on PCAP import outside the Linux dev machines.
-2. Anomaly-detection threshold (currently 3 std-dev) — needs tuning against real sample data.
-3. Agent-to-dashboard auth mechanism — leaning API keys over mutual TLS for time's sake, not fully decided (SEC-REQ-06).
+All three items were decided during implementation. The original question is kept for reference.
+
+| # | Original question | Decision | Where |
+|---|---|---|---|
+| 1 | Whether Windows/macOS live capture is worth supporting for the demo, or whether we lean on PCAP import outside the Linux dev machines. | **Resolved.** Live capture is supported on Windows (Npcap) and Linux: Ethernet (#10), Wi-Fi monitor mode (#27) and BLE (#28). Zeek runs in Docker on Windows. PCAP import works on every platform. macOS was not tested. | `docs/Deviations.md` DEV-06, DEV-08; `docs/WiFi_Capture.md`, `docs/BLE_Capture.md` |
+| 2 | Anomaly-detection threshold (currently 3 std-dev) — needs tuning against real sample data. | **Resolved.** Default kept at 3 standard deviations over a 30-interval window of 10-second intervals, configurable with `PPS_ANOMALY_THRESHOLD`, `PPS_ANOMALY_WINDOW` and `PPS_ANOMALY_BUCKET_SECONDS` (#78). It was tuned on synthetic captures only, not real office traffic. | `src/pps_analysis/anomaly.py`; `docs/Deviations.md` DEV-15 |
+| 3 | Agent-to-dashboard auth mechanism — leaning API keys over mutual TLS for time's sake, not fully decided (SEC-REQ-06). | **Resolved.** Per-agent API keys (`pps_<key-id>.<secret>`, SHA-256 digest stored, sent as a Bearer token over TLS) issued by an Admin (#17), without a separate enrollment step. | `docs/Deviations.md` DEV-13 |
+
+## Implementation Status
+
+The requirements above are the agreed baseline and have not been rewritten to match the build. Where the delivered system differs, the difference and its reason are recorded in [Deviations.md](Deviations.md) (DEV-01 to DEV-15), and the result for every requirement is in the [System Validation Report](reports/System_Validation_Report.md): of 34 requirements, 26 are met, 4 partly met, 1 not met (SEC-REQ-01, encryption at rest) and 3 not tested (NFR-01, NFR-02, NFR-05).

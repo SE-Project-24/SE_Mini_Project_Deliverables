@@ -41,13 +41,14 @@ This document maps software requirements to test cases and related GitHub issues
 | FR-09 | TC-18 — Anomaly Detection | Unit / Integration | #78 | Pass |
 | NFR-01 | NTC-01 — Capture Performance | System | #7 | Not Run |
 | NFR-02 | NTC-02 — Long Duration Capture | System | #7 | Not Run |
-| NFR-03 | NTC-03 — Usability Test | System | #7 | Not Run |
+| NFR-03 | NTC-03 — Usability Test | System | #77 | Pass (3 of 3 within 5 minutes) |
 | NFR-04 | Developer unit-test evidence | Unit | #7 | Pass (70% per package, enforced in CI) |
 | NFR-05 | NTC-04 — Reliability Test | System | #7 | Not Run |
 | NFR-06 | NTC-05 — Resource Usage | System | #76 | Partial (replay only: 113.5 MB idle, 5.5% of one core) |
 | NFR-07 | NTC-06 — Multi-Agent Scalability | System | #75 | Pass (10 agents, refresh max 5.02 s) |
 | NFR-08 | NTC-07 — Browser Compatibility | System | #77 | Pass (Chromium, Firefox, Edge) |
 | SEC-REQ-01 | STC-01 — Encryption of Stored Data | Security | #7 | Partial (post-completion AES-GCM; live/analysis plaintext window and historical migration remain) |
+| SEC-REQ-01 | STC-01 — Encryption of Stored Data | Security | #7 | Fail (not implemented) |
 | SEC-REQ-02 | STC-02 — TLS Communication | Security | #7 | Pass |
 | SEC-REQ-03 | STC-03 — Failed Login Lockout; TC-10 | Security / System | #7 | Pass |
 | SEC-REQ-04 | STC-06 — Management API Binding | Security | #7 | Pass |
