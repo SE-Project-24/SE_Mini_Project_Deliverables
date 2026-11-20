@@ -98,7 +98,8 @@ class ExportAuditLog:
 # Archive builder
 # ---------------------------------------------------------------------------
 
-_CAPTURE_NAMES = ("capture.pcapng", "capture.pcap")
+# Encrypted captures are exported as stored; they open with the same passphrase.
+_CAPTURE_NAMES = ("capture.pcapng", "capture.pcap", "capture.pcapng.enc", "capture.pcap.enc")
 _ZEEK_SUFFIXES = (".log", ".json")
 
 

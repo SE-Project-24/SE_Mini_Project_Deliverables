@@ -1,8 +1,10 @@
 
-"""AES-256-GCM encryption for PPS files.
+"""AES-256-GCM encryption for stored captures (SEC-REQ-01).
 
-The operator supplies PPS_ENCRYPTION_PASSPHRASE at runtime.
-The passphrase is never written to disk.
+Encryption is turned on by setting PPS_ENCRYPTION_PASSPHRASE before starting PPS.
+New captures are then written as ``capture.<ext>.enc`` and only decrypted to a
+temporary file while Zeek or Scapy reads them. Without a passphrase, captures are
+stored unencrypted as before. The passphrase is never written to disk.
 """
 
 import os
@@ -11,6 +13,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
@@ -35,11 +38,19 @@ def _derive_key(passphrase: str, salt: bytes) -> bytes:
     return kdf.derive(passphrase.encode("utf-8"))
 
 
+ENCRYPTED_SUFFIX = ".enc"
+
+
+def configured_passphrase() -> str | None:
+    """The operator's passphrase, or None when encryption at rest is turned off."""
+    return os.environ.get("PPS_ENCRYPTION_PASSPHRASE") or None
+
+
 def get_passphrase() -> str:
-    value = os.environ.get("PPS_ENCRYPTION_PASSPHRASE")
+    value = configured_passphrase()
     if not value:
         raise RuntimeError(
-            "Set PPS_ENCRYPTION_PASSPHRASE before starting PPS"
+            "Set PPS_ENCRYPTION_PASSPHRASE to read encrypted captures"
         )
     return value
 
@@ -139,7 +150,12 @@ def decrypt_file(source: Path, destination: Path, passphrase: str | None = None)
 
                 nonce = prefix + struct.pack(">I", counter)
                 aad = struct.pack(">I", counter)
-                dst.write(cipher.decrypt(nonce, encrypted, aad))
+                try:
+                    dst.write(cipher.decrypt(nonce, encrypted, aad))
+                except InvalidTag:
+                    raise ValueError(
+                        "Cannot decrypt capture: wrong passphrase or modified file"
+                    ) from None
                 counter += 1
 
 
@@ -154,3 +170,28 @@ def decrypted_tempfile(source: Path, passphrase: str | None = None):
         yield temp_path
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+def open_capture_writer(directory: Path, name: str):
+    """Create a new capture file; return ``(path, writer)``.
+
+    Encrypted (``<name>.enc``) when a passphrase is configured, plain otherwise.
+    """
+    directory = Path(directory)
+    passphrase = configured_passphrase()
+    if passphrase:
+        path = directory / f"{name}{ENCRYPTED_SUFFIX}"
+        return path, EncryptedWriter(path, passphrase)
+    path = directory / name
+    return path, path.open("xb")
+
+
+@contextmanager
+def readable_capture(path: Path | str):
+    """Yield a path Zeek or Scapy can read: decrypted copy for ``.enc``, else the file."""
+    path = Path(path)
+    if path.name.endswith(ENCRYPTED_SUFFIX):
+        with decrypted_tempfile(path) as plain:
+            yield plain
+    else:
+        yield path
